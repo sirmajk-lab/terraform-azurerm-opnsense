@@ -1,0 +1,78 @@
+<?xml version="1.0"?>
+<!--
+  OPNsense configuration used ONLY while the image is built in QEMU:
+  vtnet0 = WAN (DHCP from QEMU), root logs in over SSH with the temporary
+  build key (@ROOT_KEYS_B64@ is filled in by 10-install-opnsense.sh).
+  Replaced by image-config.xml before the image is captured.
+-->
+<opnsense>
+  <theme>opnsense</theme>
+  <system>
+    <optimization>normal</optimization>
+    <hostname>opnsense-build</hostname>
+    <domain>internal</domain>
+    <dnsallowoverride>1</dnsallowoverride>
+    <dnsallowoverride_exclude/>
+    <group>
+      <name>admins</name>
+      <description>System Administrators</description>
+      <scope>system</scope>
+      <gid>1999</gid>
+      <member>0</member>
+      <priv>page-all</priv>
+    </group>
+    <user>
+      <name>root</name>
+      <descr>System Administrator</descr>
+      <scope>system</scope>
+      <groupname>admins</groupname>
+      <password>*</password>
+      <uid>0</uid>
+      <authorizedkeys>@ROOT_KEYS_B64@</authorizedkeys>
+    </user>
+    <timezone>Etc/UTC</timezone>
+    <timeservers>0.opnsense.pool.ntp.org</timeservers>
+    <webgui>
+      <protocol>https</protocol>
+    </webgui>
+    <usevirtualterminal>1</usevirtualterminal>
+    <primaryconsole>serial</primaryconsole>
+    <secondaryconsole>video</secondaryconsole>
+    <serialspeed>115200</serialspeed>
+    <ssh>
+      <group>admins</group>
+      <enabled>enabled</enabled>
+      <permitrootlogin>1</permitrootlogin>
+    </ssh>
+    <rrdbackup>-1</rrdbackup>
+    <netflowbackup>-1</netflowbackup>
+  </system>
+  <interfaces>
+    <wan>
+      <enable>1</enable>
+      <if>vtnet0</if>
+      <descr>WAN</descr>
+      <ipaddr>dhcp</ipaddr>
+      <subnet/>
+      <gateway/>
+      <media/>
+      <mediaopt/>
+    </wan>
+  </interfaces>
+  <filter>
+    <rule>
+      <type>pass</type>
+      <interface>wan</interface>
+      <ipprotocol>inet</ipprotocol>
+      <protocol>tcp</protocol>
+      <source>
+        <any>1</any>
+      </source>
+      <destination>
+        <network>(self)</network>
+        <port>22</port>
+      </destination>
+      <descr>Image build: SSH from the QEMU host</descr>
+    </rule>
+  </filter>
+</opnsense>

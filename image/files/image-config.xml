@@ -1,0 +1,63 @@
+<?xml version="1.0"?>
+<!--
+  Generic configuration shipped in the Azure image. It is replaced on the
+  first boot by the config.xml from the VM's user data (the Terraform module
+  always sends one). Without user data the firewall stays closed:
+    - hn0 = WAN (DHCP from Azure), no other interfaces,
+    - no inbound rules, no SSH, no web GUI access,
+    - root has a random password nobody knows (@ROOT_HASH@, set at build).
+-->
+<opnsense>
+  <theme>opnsense</theme>
+  <system>
+    <optimization>normal</optimization>
+    <hostname>opnsense</hostname>
+    <domain>internal</domain>
+    <dnsallowoverride>1</dnsallowoverride>
+    <dnsallowoverride_exclude/>
+    <group>
+      <name>admins</name>
+      <description>System Administrators</description>
+      <scope>system</scope>
+      <gid>1999</gid>
+      <member>0</member>
+      <priv>page-all</priv>
+    </group>
+    <user>
+      <name>root</name>
+      <descr>System Administrator</descr>
+      <scope>system</scope>
+      <groupname>admins</groupname>
+      <password>@ROOT_HASH@</password>
+      <uid>0</uid>
+    </user>
+    <timezone>Etc/UTC</timezone>
+    <timeservers>0.opnsense.pool.ntp.org 1.opnsense.pool.ntp.org 2.opnsense.pool.ntp.org 3.opnsense.pool.ntp.org</timeservers>
+    <webgui>
+      <protocol>https</protocol>
+      <noantilockout>1</noantilockout>
+    </webgui>
+    <disablenatreflection>yes</disablenatreflection>
+    <usevirtualterminal>1</usevirtualterminal>
+    <primaryconsole>serial</primaryconsole>
+    <secondaryconsole>video</secondaryconsole>
+    <serialspeed>115200</serialspeed>
+    <rrdbackup>-1</rrdbackup>
+    <netflowbackup>-1</netflowbackup>
+  </system>
+  <interfaces>
+    <wan>
+      <enable>1</enable>
+      <if>hn0</if>
+      <descr>WAN</descr>
+      <ipaddr>dhcp</ipaddr>
+      <subnet/>
+      <gateway/>
+      <media/>
+      <mediaopt/>
+    </wan>
+  </interfaces>
+  <unbound>
+    <enable>1</enable>
+  </unbound>
+</opnsense>

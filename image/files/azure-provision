@@ -1,0 +1,116 @@
+#!/bin/sh
+# Azure provisioning for OPNsense, installed by the terraform-azurerm-opnsense
+# image build as /usr/local/etc/rc.syshook.d/start/10-azure-provision.
+#
+# Every boot:       tell Azure the VM is ready. This replaces the Azure
+#                   provisioning agent: a VM from a generalized image counts
+#                   as created only after this report.
+# First boot only:  grow the root file system to the OS disk size, then take
+#                   config.xml from the VM's user data (the Terraform module
+#                   sends one), install it and reboot into it.
+#
+# Log: /var/log/azure-provision.log
+
+LOG=/var/log/azure-provision.log
+DONE=/var/db/azure-provision.done
+WIRESERVER=168.63.129.16
+IMDS=169.254.169.254
+
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
+
+# First value of <tag>...</tag> on stdin (Azure XML has one element per line).
+xmlval() { sed -n "s:.*<$1>\([^<]*\)</$1>.*:\1:p" | head -n 1; }
+
+report_ready() {
+  i=0
+  while [ $i -lt 60 ]; do
+    i=$((i + 1))
+    gs=$(curl -fsS -m 10 -H 'x-ms-version: 2012-11-30' \
+      "http://$WIRESERVER/machine/?comp=goalstate" 2>> "$LOG") || { sleep 5; continue; }
+    incarnation=$(echo "$gs" | xmlval Incarnation)
+    container=$(echo "$gs" | xmlval ContainerId)
+    instance=$(echo "$gs" | xmlval InstanceId)
+    body="<?xml version=\"1.0\" encoding=\"utf-8\"?>
+<Health xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">
+  <GoalStateIncarnation>${incarnation}</GoalStateIncarnation>
+  <Container>
+    <ContainerId>${container}</ContainerId>
+    <RoleInstanceList>
+      <Role>
+        <InstanceId>${instance}</InstanceId>
+        <Health><State>Ready</State></Health>
+      </Role>
+    </RoleInstanceList>
+  </Container>
+</Health>"
+    if curl -fsS -m 10 -X POST \
+      -H 'x-ms-version: 2012-11-30' \
+      -H 'x-ms-agent-name: opnsense-azure-provision' \
+      -H 'Content-Type: text/xml;charset=utf-8' \
+      --data-binary "$body" \
+      "http://$WIRESERVER/machine?comp=health" >> "$LOG" 2>&1; then
+      log "reported ready to Azure (incarnation $incarnation)"
+      return 0
+    fi
+    sleep 5
+  done
+  log "could not report ready to Azure"
+  return 1
+}
+
+grow_rootfs() {
+  if [ -x /etc/rc.d/growfs ]; then
+    /etc/rc.d/growfs onestart >> "$LOG" 2>&1 && log "root file system grown" && return 0
+  fi
+  log "growfs not done, the root file system keeps the image size"
+}
+
+apply_user_data() {
+  ud=""
+  i=0
+  while [ $i -lt 12 ]; do
+    i=$((i + 1))
+    if ud=$(curl -fsS -m 10 -H 'Metadata: true' --noproxy '*' \
+      "http://$IMDS/metadata/instance/compute/userData?api-version=2021-01-01&format=text" 2>> "$LOG"); then
+      break
+    fi
+    ud=""
+    sleep 5
+  done
+
+  if [ -z "$ud" ]; then
+    log "no user data: keeping the generic image config (closed firewall)"
+    return 1
+  fi
+
+  tmp=$(mktemp /tmp/azure-config.XXXXXX)
+  if ! echo "$ud" | b64decode -r > "$tmp" 2>> "$LOG" ||
+    ! grep -q '<opnsense' "$tmp" ||
+    ! php -r 'exit(@simplexml_load_file($argv[1]) === false ? 1 : 0);' "$tmp"; then
+    log "user data is not an OPNsense config.xml: ignored"
+    rm -f "$tmp"
+    return 1
+  fi
+
+  install -m 600 "$tmp" /conf/config.xml
+  rm -f "$tmp"
+  log "config.xml installed from user data"
+  return 0
+}
+
+main() {
+  report_ready
+
+  [ -f "$DONE" ] && exit 0
+  log "first boot"
+  grow_rootfs
+  if apply_user_data; then
+    touch "$DONE"
+    log "rebooting into the new config"
+    /usr/local/etc/rc.reboot || /sbin/shutdown -r now
+  else
+    touch "$DONE"
+  fi
+}
+
+main >> "$LOG" 2>&1 & # do not hold up the boot

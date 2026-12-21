@@ -21,3 +21,6 @@ override.tf.json
 .idea/
 Thumbs.db
 .DS_Store
+
+# Image build
+image/work/

@@ -1,0 +1,11 @@
+#!/bin/sh
+# nuageinit (FreeBSD cloud-init) runs this once on the first boot of the
+# build VM: root may log in over SSH with the temporary build key only.
+mkdir -p /root/.ssh
+chmod 700 /root/.ssh
+echo '${ssh_public_key}' > /root/.ssh/authorized_keys
+chmod 600 /root/.ssh/authorized_keys
+sysrc sshd_enable=YES
+sed -i '' -e '/^#*PermitRootLogin/d' -e '/^#*PasswordAuthentication/d' /etc/ssh/sshd_config
+printf 'PermitRootLogin prohibit-password\nPasswordAuthentication no\n' >> /etc/ssh/sshd_config
+service sshd restart || service sshd start
