@@ -34,6 +34,12 @@ variable "management_cidr" {
   type        = string
 }
 
+variable "admin_password" {
+  description = "OPNsense root password (web GUI). Pass it with TF_VAR_admin_password."
+  type        = string
+  sensitive   = true
+}
+
 variable "ssh_public_key_path" {
   type    = string
   default = "~/.ssh/id_ed25519.pub"
@@ -92,10 +98,11 @@ module "opnsense" {
   wan_subnet_id       = azurerm_subnet.wan.id
 
   lan_interfaces = [
-    { name = "lan1", subnet_id = azurerm_subnet.lan["lan1"].id, private_ip = local.lans.lan1.nic_ip },
-    { name = "lan2", subnet_id = azurerm_subnet.lan["lan2"].id, private_ip = local.lans.lan2.nic_ip },
+    { name = "lan1", subnet_id = azurerm_subnet.lan["lan1"].id, private_ip = local.lans.lan1.nic_ip, routes = [local.lans.lan1.workload_prefix] },
+    { name = "lan2", subnet_id = azurerm_subnet.lan["lan2"].id, private_ip = local.lans.lan2.nic_ip, routes = [local.lans.lan2.workload_prefix] },
   ]
 
+  admin_password       = var.admin_password
   admin_ssh_public_key = file(pathexpand(var.ssh_public_key_path))
   management_cidrs     = [var.management_cidr]
 

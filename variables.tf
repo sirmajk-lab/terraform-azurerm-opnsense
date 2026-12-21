@@ -34,6 +34,10 @@ variable "lan_interfaces" {
     name       = string
     subnet_id  = string
     private_ip = optional(string)
+    # Networks behind this LAN (e.g. workload subnets or peered spoke VNets
+    # whose route tables point at this NIC). OPNsense gets a static route via
+    # the Azure gateway of the LAN subnet and an outbound NAT rule for each.
+    routes = optional(list(string), [])
   }))
 
   validation {
@@ -138,8 +142,31 @@ variable "accept_marketplace_terms" {
   default     = false
 }
 
+variable "admin_password" {
+  description = "Password of the OPNsense root account (web GUI and console). Stored in config.xml only as a bcrypt hash. SSH accepts only admin_ssh_public_key."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(var.admin_password) >= 12
+    error_message = "Use at least 12 characters."
+  }
+}
+
+variable "hostname" {
+  description = "OPNsense hostname. null = var.name."
+  type        = string
+  default     = null
+}
+
+variable "domain" {
+  description = "OPNsense domain."
+  type        = string
+  default     = "internal"
+}
+
 variable "config_xml" {
-  description = "Optional OPNsense config.xml content applied before the first boot (hn0 = WAN, hn1 = LAN, hn2... = OPT1..., all DHCP). null = OPNsense defaults."
+  description = "Own OPNsense config.xml applied before the first boot, instead of the one the module generates (templates/config.xml.tftpl). Interfaces must be hn0 = WAN, hn1 = LAN, hn2... = OPT1... null = generated config."
   type        = string
   default     = null
   sensitive   = true

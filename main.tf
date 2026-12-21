@@ -12,11 +12,62 @@ locals {
     [for l in var.lan_interfaces : azurerm_network_interface.lan[l.name].id],
   )
 
-  bootstrap_args = join(" ", compact([
+  # --- Initial config.xml -------------------------------------------------
+
+  # OPNsense names the first LAN "lan" and the next ones "opt1", "opt2"...
+  config_lans = [
+    for i, l in var.lan_interfaces : {
+      key           = i == 0 ? "lan" : "opt${i}"
+      device        = "hn${i + 1}"
+      descr         = upper(l.name)
+      ip            = azurerm_network_interface.lan[l.name].private_ip_address
+      prefix_length = split("/", data.azurerm_subnet.lan[l.name].address_prefixes[0])[1]
+      routes        = l.routes
+      # Azure answers on the first host address of every subnet.
+      gateway_ip   = cidrhost(data.azurerm_subnet.lan[l.name].address_prefixes[0], 1)
+      gateway_name = "${upper(replace(l.name, "-", "_"))}_GW"
+      gateway_uuid = uuidv5("url", "opnsense:${var.name}:gateway:${l.name}")
+    }
+  ]
+
+  config_routes = flatten([
+    for l in local.config_lans : [
+      for r in l.routes : {
+        network = r
+        gateway = l.gateway_name
+        descr   = l.descr
+        uuid    = uuidv5("url", "opnsense:${var.name}:route:${r}")
+      }
+    ]
+  ])
+
+  default_config_xml = templatefile("${path.module}/templates/config.xml.tftpl", {
+    hostname                 = coalesce(var.hostname, var.name)
+    domain                   = var.domain
+    root_password_hash       = bcrypt(var.admin_password, 10)
+    root_authorized_keys_b64 = base64encode(trimspace(var.admin_ssh_public_key))
+    management_cidrs         = var.management_cidrs
+    lans                     = local.config_lans
+    routes                   = local.config_routes
+  })
+
+  config_xml = coalesce(var.config_xml, local.default_config_xml)
+
+  bootstrap_args = join(" ", [
     var.opnsense_release,
     var.opnsense_upgrade_to,
-    var.config_xml == null ? "" : base64encode(var.config_xml),
-  ]))
+    base64encode(local.config_xml),
+  ])
+}
+
+# Address prefix of each LAN subnet: netmask and Azure gateway for config.xml.
+data "azurerm_subnet" "lan" {
+  for_each = local.lans
+
+  # /subscriptions/<s>/resourceGroups/<rg>/providers/Microsoft.Network/virtualNetworks/<vnet>/subnets/<subnet>
+  name                 = split("/", each.value.subnet_id)[10]
+  virtual_network_name = split("/", each.value.subnet_id)[8]
+  resource_group_name  = split("/", each.value.subnet_id)[4]
 }
 
 # --- Marketplace terms of the FreeBSD image (once per subscription) ---------
