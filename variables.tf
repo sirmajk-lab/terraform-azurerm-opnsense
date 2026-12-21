@@ -92,9 +92,31 @@ variable "wan_inbound_ports" {
 }
 
 variable "opnsense_release" {
-  description = "OPNsense release installed by opnsense-bootstrap. Its FreeBSD major version must match freebsd_image."
+  description = "Base OPNsense release installed by opnsense-bootstrap. Its FreeBSD major version must match freebsd_image (26.1 = FreeBSD 14). It is only a stepping stone: see opnsense_upgrade_to."
   type        = string
-  default     = "25.7"
+  default     = "26.1"
+
+  validation {
+    condition     = can(regex("^[0-9]{2}\\.[17]$", var.opnsense_release))
+    error_message = "Use a major release like 26.1."
+  }
+}
+
+variable "opnsense_upgrade_to" {
+  description = <<-EOT
+    What to do after the base release boots:
+    "latest" - minor updates, then major upgrades while one is offered (e.g. 26.1 -> 26.7, FreeBSD 14 -> 15);
+    "26.7"   - the same, but stop at this major release;
+    "none"   - minor updates of the base release only (not recommended: an old major release gets no security fixes).
+    Each step reboots the VM; allow about 30-40 minutes before the firewall is final.
+  EOT
+  type        = string
+  default     = "latest"
+
+  validation {
+    condition     = can(regex("^(latest|none|[0-9]{2}\\.[17])$", var.opnsense_upgrade_to))
+    error_message = "Use \"latest\", \"none\" or a major release like 26.7."
+  }
 }
 
 variable "freebsd_image" {
@@ -105,8 +127,8 @@ variable "freebsd_image" {
     version = optional(string, "latest")
   })
   default = {
-    offer = "freebsd-14_3"
-    sku   = "14_3-release-amd64-gen2-ufs"
+    offer = "freebsd-14_5"
+    sku   = "14_5-release-amd64-gen2-ufs"
   }
 }
 

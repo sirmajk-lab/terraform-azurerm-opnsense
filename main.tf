@@ -14,6 +14,7 @@ locals {
 
   bootstrap_args = join(" ", compact([
     var.opnsense_release,
+    var.opnsense_upgrade_to,
     var.config_xml == null ? "" : base64encode(var.config_xml),
   ]))
 }

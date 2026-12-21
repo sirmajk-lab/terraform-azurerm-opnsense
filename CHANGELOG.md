@@ -13,7 +13,17 @@ project uses [Semantic Versioning](https://semver.org/).
 - `examples/basic`: firewall in a new VNet with two LANs, each with a
   workload subnet routed through the firewall.
 
+- `opnsense_upgrade_to` (default `latest`): one-time boot hook that applies
+  minor updates and major upgrades after the bootstrap, so the firewall ends
+  on the newest release (26.7 on FreeBSD 15) although Azure Marketplace only
+  has FreeBSD 14.
+
 ### Changed
+
+- Defaults: FreeBSD image 14.5, base release `opnsense_release = "26.1"`
+  (the newest release built on FreeBSD 14).
+- The optional `config_xml` is written to `/conf/config.xml`, which
+  `opnsense-bootstrap` keeps (it wipes `/conf` only for a factory reset).
 
 - **Breaking:** `lan_subnet_id` / `lan_private_ip` replaced by
   `lan_interfaces` (list, 1 to 7 LANs: `hn1`, `hn2`...), and output
