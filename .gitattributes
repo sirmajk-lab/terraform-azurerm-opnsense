@@ -1,0 +1,2 @@
+# LF everywhere: bootstrap.sh runs on FreeBSD and must not get CRLF line endings.
+* text=auto eol=lf

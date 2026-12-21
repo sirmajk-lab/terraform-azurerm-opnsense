@@ -1,0 +1,23 @@
+# Terraform
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Variable files can hold secrets and subscription IDs
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

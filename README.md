@@ -1,0 +1,104 @@
+# terraform-azurerm-opnsense
+
+Terraform module that deploys an **OPNsense® firewall on Microsoft Azure**: a
+low-cost network virtual appliance (NVA) for egress NAT, port forwarding,
+IPsec site-to-site VPN and traffic filtering between VNets.
+
+> **Status: early development (v0.x).** Not ready for production yet.
+> Interfaces may change until v1.0.0.
+
+## Why
+
+Azure Firewall starts at roughly 290 USD/month (Basic) and 900 USD/month
+(Standard). For a small hub-and-spoke network, OPNsense on a 2 vCPU VM costs
+the price of the VM, with a web GUI, IPsec, NAT, FQDN aliases and IDS/IPS.
+
+## What it creates
+
+| Resource | Purpose |
+|---|---|
+| Public IP (Standard, static) | WAN address, egress IP of the protected subnets |
+| NIC `hn0` WAN + NSG | Internet side; management (22/443) only from `management_cidrs` |
+| NIC `hn1` LAN | Trusted side; next hop for route tables of other subnets |
+| Linux VM (FreeBSD marketplace image) | Converted to OPNsense on first boot |
+| CustomScript extension | Runs `opnsense-bootstrap` once |
+| Marketplace agreement (optional) | Accepts the FreeBSD image terms |
+
+Both NICs have IP forwarding enabled. Boot diagnostics are on, so the
+**serial console** in the Azure portal works if you lock yourself out.
+
+## Usage
+
+```hcl
+module "opnsense" {
+  source = "github.com/sirmajk-lab/terraform-azurerm-opnsense?ref=v0.1.0"
+
+  name                 = "fw1"
+  resource_group_name  = "rg-hub"
+  location             = "polandcentral"
+  wan_subnet_id        = azurerm_subnet.wan.id
+  lan_subnet_id        = azurerm_subnet.lan.id
+  lan_private_ip       = "10.0.1.4"
+  admin_ssh_public_key = file("~/.ssh/id_ed25519.pub")
+  management_cidrs     = ["203.0.113.10/32"]
+}
+```
+
+Then point the route tables of the protected subnets at
+`module.opnsense.lan_private_ip`. See [examples/basic](examples/basic).
+
+The FreeBSD image is a marketplace image: accept its terms once per
+subscription, either with `accept_marketplace_terms = true` or with:
+
+```sh
+az vm image terms accept --publisher thefreebsdfoundation \
+  --offer freebsd-14_3 --plan 14_3-release-amd64-gen2-ufs
+```
+
+## Inputs
+
+| Name | Description | Default |
+|---|---|---|
+| `name` | Base name of the VM and its resources | required |
+| `resource_group_name` | Existing resource group | required |
+| `location` | Azure region | required |
+| `wan_subnet_id` | Subnet for WAN (`hn0`) | required |
+| `lan_subnet_id` | Subnet for LAN (`hn1`) | required |
+| `admin_ssh_public_key` | SSH public key for the initial user | required |
+| `management_cidrs` | Sources allowed to SSH/GUI on WAN | required |
+| `wan_private_ip` / `lan_private_ip` | Static private IPs | `null` (dynamic) |
+| `vm_size` | VM size | `Standard_B2as_v2` |
+| `wan_inbound_ports` | Ports opened from the internet for port forwarding | `[]` |
+| `opnsense_release` | OPNsense release to install | `25.7` |
+| `freebsd_image` | FreeBSD marketplace offer/SKU | FreeBSD 14.3 gen2 UFS |
+| `accept_marketplace_terms` | Accept image terms in the subscription | `false` |
+| `config_xml` | Initial OPNsense `config.xml` | `null` |
+| `os_disk_type` / `os_disk_size_gb` | OS disk | `StandardSSD_LRS` / `32` |
+| `accelerated_networking` | Accelerated networking on both NICs | `false` |
+| `tags` | Tags for all resources | `{}` |
+
+## Outputs
+
+| Name | Description |
+|---|---|
+| `public_ip_address` | WAN public IP |
+| `wan_private_ip` | WAN NIC private IP |
+| `lan_private_ip` | LAN NIC private IP, the next hop for route tables |
+| `vm_id`, `vm_name` | The VM |
+
+## Roadmap
+
+- [ ] v0.1: single firewall, verified bootstrap and default `config.xml`
+- [ ] v0.2: Azure guest agent kept after bootstrap
+- [ ] v0.3: hub-and-spoke example with VNet peering
+- [ ] v1.0: high availability (two VMs behind an internal load balancer)
+
+## Trademarks
+
+OPNsense® is a registered trademark of Deciso B.V. FreeBSD® is a registered
+trademark of The FreeBSD Foundation. This project is independent and is not
+affiliated with or endorsed by either of them.
+
+## License
+
+[Apache License 2.0](LICENSE). Maintained by **Majk DevOps**.
