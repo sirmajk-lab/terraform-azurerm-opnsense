@@ -17,6 +17,11 @@ project uses [Semantic Versioning](https://semver.org/).
   minor updates and major upgrades after the bootstrap, so the firewall ends
   on the newest release (26.7 on FreeBSD 15) although Azure Marketplace only
   has FreeBSD 14.
+- Azure guest agent: package `azure-agent` from the OPNsense repository,
+  installed after the bootstrap and kept running by a boot hook
+  (provisioning off, temporary disk untouched).
+- Guard in `bootstrap.sh`: when the returning agent replays the extension on
+  a running OPNsense, the bootstrap is skipped.
 
 ### Changed
 

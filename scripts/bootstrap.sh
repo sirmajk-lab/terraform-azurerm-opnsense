@@ -23,6 +23,14 @@ CONFIG_B64="${3:-}"
 LOG=/var/log/opnsense-bootstrap.log
 BOOTSTRAP_URL="https://raw.githubusercontent.com/opnsense/update/master/src/bootstrap/opnsense-bootstrap.sh.in"
 HOOK=/usr/local/etc/rc.syshook.d/start/99-azure-firmware
+AGENT_HOOK=/usr/local/etc/rc.syshook.d/start/90-azure-agent
+
+# Guard: once OPNsense runs, the Azure agent comes back (see below) and may
+# replay this extension. Never bootstrap a live firewall a second time.
+if [ -d /usr/local/opnsense ]; then
+  echo "$(date) OPNsense already installed, bootstrap skipped" >> "$LOG"
+  exit 0
+fi
 
 echo "$(date) start, base ${RELEASE}, upgrade to ${UPGRADE_TO}" >> "$LOG"
 
@@ -39,11 +47,57 @@ if [ -n "$CONFIG_B64" ]; then
   echo "$(date) /conf/config.xml written" >> "$LOG"
 fi
 
+# Azure guest agent. opnsense-bootstrap removes the FreeBSD one ("pkg delete
+# -fa"); OPNsense ships its own package (azure-agent, Microsoft WALinuxAgent)
+# in its repository, so it is reinstalled from there and then follows the
+# regular OPNsense updates. This hook stays for good: it keeps the agent
+# configured and running after every boot.
+mkdir -p "$(dirname "$HOOK")"
+cat > "$AGENT_HOOK" <<'EOF'
+#!/bin/sh
+# Installed by terraform-azurerm-opnsense: Azure guest agent (waagent).
+LOG=/var/log/opnsense-bootstrap.log
+CONF=/usr/local/etc/waagent.conf
+
+[ -d /usr/local/opnsense ] || exit 0 # still FreeBSD, before the bootstrap
+
+setconf() {
+  if grep -q "^$1=" "$CONF"; then
+    sed -i '' "s|^$1=.*|$1=$2|" "$CONF"
+  else
+    echo "$1=$2" >> "$CONF"
+  fi
+}
+
+agent() {
+  if ! pkg info -e azure-agent; then
+    sleep 30 # network up
+    echo "$(date) installing azure-agent"
+    pkg install -y azure-agent || return 1
+  fi
+  [ -f "$CONF" ] || cp "$CONF.sample" "$CONF"
+  setconf Provisioning.Agent disabled   # the VM is provisioned already
+  setconf ResourceDisk.Format n         # OPNsense does not use the temp disk
+  setconf ResourceDisk.EnableSwap n
+  setconf Extensions.Enabled y          # Run Command, CustomScript
+  setconf AutoUpdate.Enabled n          # updated with OPNsense packages
+  service waagent onestatus > /dev/null 2>&1 || service waagent onestart
+}
+
+if [ -n "${FOREGROUND:-}" ]; then
+  agent
+elif [ ! -f /usr/local/etc/rc.syshook.d/start/99-azure-firmware ]; then
+  agent >> "$LOG" 2>&1 & # do not hold up the boot
+fi
+# else: the firmware hook runs us first, so two pkg runs never overlap
+EOF
+chmod 755 "$AGENT_HOOK"
+echo "$(date) agent hook installed: $AGENT_HOOK" >> "$LOG"
+
 # Boot hook: after every boot, apply minor updates and then major upgrades
 # until upgrade-to is reached, then remove itself. Each step may reboot.
-# The file is not owned by any package, so "pkg delete -fa" in the bootstrap
-# leaves it in place.
-mkdir -p "$(dirname "$HOOK")"
+# Hook files are not owned by any package, so "pkg delete -fa" in the
+# bootstrap leaves them in place.
 cat > "$HOOK" <<EOF
 #!/bin/sh
 # Installed by terraform-azurerm-opnsense. Removes itself when done.
@@ -84,6 +138,9 @@ work() {
     exit 1
   fi
 
+  # Azure agent first: the portal shows the VM as ready during the upgrades.
+  FOREGROUND=1 /usr/local/etc/rc.syshook.d/start/90-azure-agent
+
   major_upgrade
   /usr/local/etc/rc.firmware # minor updates, reboots if base or kernel changed
   major_upgrade              # the last minor release may unlock the next major
@@ -97,9 +154,6 @@ work >> "$LOG" 2>&1 &
 EOF
 chmod 755 "$HOOK"
 echo "$(date) boot hook installed: $HOOK" >> "$LOG"
-
-# TODO: keep or reinstall the Azure guest agent after the switch to OPNsense
-# packages, so the portal shows the VM as ready.
 
 # opnsense-bootstrap reboots at the end. Run it detached so the extension can
 # report success before the reboot.

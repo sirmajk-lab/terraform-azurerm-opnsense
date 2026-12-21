@@ -66,6 +66,12 @@ major version. So the module works in two steps:
    12), and removes itself. With `opnsense_upgrade_to = "latest"` it keeps
    going while a newer major release is offered.
 
+The **Azure guest agent** (`azure-agent`, Microsoft WALinuxAgent, packaged by
+OPNsense in its own repository) is installed right after the bootstrap and is
+updated with the other OPNsense packages. The portal shows the VM as *Ready*
+and extensions such as Run Command work. Provisioning by the agent is off (the
+VM is already provisioned) and it does not touch the temporary disk.
+
 Each step reboots the VM: allow about **30-40 minutes** after `terraform apply`
 before the firewall is final. Management is reachable only from
 `management_cidrs` during that time. Progress is logged to
@@ -127,8 +133,7 @@ az vm image terms accept --publisher thefreebsdfoundation \
 
 ## Roadmap
 
-- [ ] v0.1: single firewall, verified bootstrap, automatic upgrade to the newest release, default `config.xml`
-- [ ] v0.2: Azure guest agent kept after bootstrap
+- [ ] v0.1: single firewall, verified bootstrap, automatic upgrade to the newest release, Azure guest agent, default `config.xml`
 - [ ] v0.3: hub-and-spoke example with VNet peering
 - [ ] v0.4: prebuilt OPNsense image (newest release) built by GitHub Actions and published to an Azure Compute Gallery; module input to use it instead of the bootstrap
 - [ ] v1.0: high availability (two VMs behind an internal load balancer)
