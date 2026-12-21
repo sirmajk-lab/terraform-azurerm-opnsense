@@ -138,6 +138,14 @@ az vm image terms accept --publisher thefreebsdfoundation \
 - [ ] v0.4: prebuilt OPNsense image (newest release) built by GitHub Actions and published to an Azure Compute Gallery; module input to use it instead of the bootstrap
 - [ ] v1.0: high availability (two VMs behind an internal load balancer)
 
+## Support
+
+- Bugs and feature requests: [Issues](../../issues)
+- Questions: [Discussions](../../discussions)
+- Security problems: privately, see [SECURITY.md](SECURITY.md)
+- Paid deployment, maintenance or review of your Azure network:
+  **Majk DevOps**, jbrodziak@icloud.com, see [SUPPORT.md](SUPPORT.md)
+
 ## Trademarks
 
 OPNsense® is a registered trademark of Deciso B.V. FreeBSD® is a registered

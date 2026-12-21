@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question about using the module
+    url: https://github.com/sirmajk-lab/terraform-azurerm-opnsense/discussions
+    about: Ask in Discussions → Q&A.
+  - name: Commercial support (Majk DevOps)
+    url: https://github.com/sirmajk-lab/terraform-azurerm-opnsense/blob/main/SUPPORT.md#commercial-support
+    about: Deployment, maintenance or review of your Azure network.
+  - name: Security vulnerability
+    url: https://github.com/sirmajk-lab/terraform-azurerm-opnsense/blob/main/SECURITY.md
+    about: Report privately, not in a public issue.

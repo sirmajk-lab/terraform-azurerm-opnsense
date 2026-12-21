@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in the module does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste secrets (passwords, keys, subscription IDs you want to keep private).
+        Security problems go through SECURITY.md, not here.
+  - type: input
+    id: version
+    attributes:
+      label: Module version
+      description: Tag or commit you use (the `ref=` in `source`).
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Terraform and azurerm versions
+      placeholder: "Terraform 1.9.8, azurerm 4.81.0"
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Module configuration
+      description: The `module "opnsense"` block, with secrets removed.
+      render: hcl
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Error message, plan output or behaviour of the firewall. `/var/log/opnsense-bootstrap.log` from the VM helps for install problems.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
