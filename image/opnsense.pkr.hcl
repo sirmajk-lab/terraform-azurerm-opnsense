@@ -91,16 +91,22 @@ source "qemu" "opnsense" {
   shutdown_timeout     = "10m"
 }
 
+locals {
+  # The OPNsense root shell is csh: pass variables through env, run with sh.
+  execute_command = "chmod +x {{ .Path }}; env {{ .Vars }} /bin/sh {{ .Path }}"
+}
+
 build {
   sources = ["source.qemu.opnsense"]
 
-  # 1. FreeBSD -> OPNsense. opnsense-bootstrap reboots at the end.
+  # 1. FreeBSD -> OPNsense, then a reboot into OPNsense.
   provisioner "file" {
     source      = "${path.root}/files/build-config.xml"
     destination = "/tmp/build-config.xml"
   }
 
   provisioner "shell" {
+    execute_command = local.execute_command
     script            = "${path.root}/scripts/10-install-opnsense.sh"
     environment_vars  = ["OPNSENSE_SERIES=${var.opnsense_series}"]
     expect_disconnect = true
@@ -108,6 +114,7 @@ build {
 
   # 2. Latest minor release of the series (base, kernel, packages). May reboot.
   provisioner "shell" {
+    execute_command = local.execute_command
     pause_before        = "1m"
     start_retry_timeout = "30m"
     script              = "${path.root}/scripts/20-update.sh"
@@ -116,6 +123,7 @@ build {
 
   # 3. Azure: first-boot hook, generic config, clean up build traces.
   provisioner "shell" {
+    execute_command = local.execute_command
     pause_before        = "1m"
     start_retry_timeout = "15m"
     inline              = ["mkdir -p /tmp/image-files"]
@@ -127,6 +135,7 @@ build {
   }
 
   provisioner "shell" {
+    execute_command = local.execute_command
     script = "${path.root}/scripts/30-finalize.sh"
   }
 }

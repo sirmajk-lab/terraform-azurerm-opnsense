@@ -1,6 +1,6 @@
 #!/bin/sh
 # Stage 1 (FreeBSD, root): install OPNsense with opnsense-bootstrap.
-# opnsense-bootstrap reboots at the end; Packer then reconnects as root with
+# Then reboot into OPNsense; Packer then reconnects as root with
 # the same build key, which build-config.xml gives to the OPNsense root user.
 set -eu
 
@@ -17,5 +17,8 @@ chmod 600 /conf/config.xml
 
 fetch -o /tmp/opnsense-bootstrap.sh "$BOOTSTRAP_URL"
 
-# -y: no questions. Ends with a reboot into OPNsense.
+# -y: no questions. Newer versions end with "Please reboot." instead of
+# rebooting, so reboot here (detached, so this script exits cleanly).
 sh /tmp/opnsense-bootstrap.sh -r "$OPNSENSE_SERIES" -y
+echo "==> bootstrap done, rebooting into OPNsense"
+(sleep 2 && /sbin/shutdown -r now) > /dev/null 2>&1 &
