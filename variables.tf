@@ -69,13 +69,13 @@ variable "vm_size" {
 }
 
 variable "admin_username" {
-  description = "Initial FreeBSD admin user (used only until OPNsense takes over)."
+  description = "Admin user name Azure requires for a Linux VM. OPNsense ignores it: you log in as root."
   type        = string
   default     = "azureuser"
 }
 
 variable "admin_ssh_public_key" {
-  description = "SSH public key (OpenSSH format) for the initial admin user."
+  description = "SSH public key (OpenSSH format) for the OPNsense root account. Azure also requires it for the VM definition."
   type        = string
 }
 
@@ -95,51 +95,18 @@ variable "wan_inbound_ports" {
   default     = []
 }
 
-variable "opnsense_release" {
-  description = "Base OPNsense release installed by opnsense-bootstrap. Its FreeBSD major version must match freebsd_image (26.1 = FreeBSD 14). It is only a stepping stone: see opnsense_upgrade_to."
-  type        = string
-  default     = "26.1"
-
-  validation {
-    condition     = can(regex("^[0-9]{2}\\.[17]$", var.opnsense_release))
-    error_message = "Use a major release like 26.1."
-  }
-}
-
-variable "opnsense_upgrade_to" {
+variable "source_image_id" {
   description = <<-EOT
-    What to do after the base release boots:
-    "latest" - minor updates, then major upgrades while one is offered (e.g. 26.1 -> 26.7, FreeBSD 14 -> 15);
-    "26.7"   - the same, but stop at this major release;
-    "none"   - minor updates of the base release only (not recommended: an old major release gets no security fixes).
-    Each step reboots the VM; allow about 30-40 minutes before the firewall is final.
+    OPNsense image the VM starts from, built by image/ in this repository:
+    an Azure Compute Gallery image definition ID (the newest version is used)
+    or the ID of one image version. Community gallery IDs work as well.
   EOT
   type        = string
-  default     = "latest"
 
   validation {
-    condition     = can(regex("^(latest|none|[0-9]{2}\\.[17])$", var.opnsense_upgrade_to))
-    error_message = "Use \"latest\", \"none\" or a major release like 26.7."
+    condition     = can(regex("(?i)/(galleries|communitygalleries|sharedgalleries)/.+/images/", var.source_image_id))
+    error_message = "Give a Compute Gallery image definition or image version ID."
   }
-}
-
-variable "freebsd_image" {
-  description = "FreeBSD Foundation marketplace image the VM starts from before OPNsense is installed."
-  type = object({
-    offer   = string
-    sku     = string
-    version = optional(string, "latest")
-  })
-  default = {
-    offer = "freebsd-14_5"
-    sku   = "14_5-release-amd64-gen2-ufs"
-  }
-}
-
-variable "accept_marketplace_terms" {
-  description = "Accept the FreeBSD image marketplace terms in the subscription. Set false if they are already accepted (the resource fails if it exists)."
-  type        = bool
-  default     = false
 }
 
 variable "admin_password" {
@@ -166,7 +133,7 @@ variable "domain" {
 }
 
 variable "config_xml" {
-  description = "Own OPNsense config.xml applied before the first boot, instead of the one the module generates (templates/config.xml.tftpl). Interfaces must be hn0 = WAN, hn1 = LAN, hn2... = OPT1... null = generated config."
+  description = "Own OPNsense config.xml installed on the first boot, instead of the one the module generates (templates/config.xml.tftpl). Interfaces must be hn0 = WAN, hn1 = LAN, hn2... = OPT1... null = generated config."
   type        = string
   default     = null
   sensitive   = true
@@ -179,7 +146,7 @@ variable "os_disk_type" {
 }
 
 variable "os_disk_size_gb" {
-  description = "OS disk size in GB."
+  description = "OS disk size in GB. The first boot grows the file system to it."
   type        = number
   default     = 32
 }

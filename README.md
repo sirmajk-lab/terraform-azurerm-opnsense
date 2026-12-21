@@ -20,11 +20,9 @@ the price of the VM, with a web GUI, IPsec, NAT, FQDN aliases and IDS/IPS.
 | Public IP (Standard, static) | WAN address, egress IP of the protected subnets |
 | NIC `hn0` WAN + NSG | Internet side; management (22/443) only from `management_cidrs` |
 | NIC per LAN: `hn1`, `hn2`... | Trusted networks (`lan_interfaces`, 1 to 7); each is the next hop for route tables of its subnets |
-| Linux VM (FreeBSD marketplace image) | Converted to OPNsense on first boot |
-| CustomScript extension | Runs `opnsense-bootstrap` once, then upgrades to the newest release |
-| Marketplace agreement (optional) | Accepts the FreeBSD image terms |
+| VM from the OPNsense image | Ready OPNsense (newest release), configured on the first boot from `user_data` |
 
-Both NICs have IP forwarding enabled. Boot diagnostics are on, so the
+All NICs have IP forwarding enabled. Boot diagnostics are on, so the
 **serial console** in the Azure portal works if you lock yourself out.
 
 ## Usage
@@ -37,6 +35,7 @@ module "opnsense" {
   resource_group_name = "rg-hub"
   location            = "polandcentral"
   vm_size             = "Standard_B4as_v2" # 3 NICs
+  source_image_id     = "/subscriptions/<sub>/resourceGroups/rg-opnsense-images/providers/Microsoft.Compute/galleries/gal_opnsense/images/opnsense"
   wan_subnet_id       = azurerm_subnet.wan.id
 
   lan_interfaces = [
@@ -44,7 +43,8 @@ module "opnsense" {
     { name = "lan2", subnet_id = azurerm_subnet.lan2.id, private_ip = "10.0.2.4" }, # hn2
   ]
 
-  admin_ssh_public_key = file("~/.ssh/id_ed25519.pub")
+  admin_password       = var.opnsense_root_password # web GUI and console
+  admin_ssh_public_key = file("~/.ssh/id_ed25519.pub") # SSH as root
   management_cidrs     = ["203.0.113.10/32"]
 }
 ```
@@ -54,31 +54,37 @@ Then point the route tables of the protected subnets at
 other LAN's prefix too, otherwise Azure delivers LAN-to-LAN traffic directly
 and bypasses the firewall. See [examples/basic](examples/basic).
 
-### How OPNsense gets installed
+### The OPNsense image
 
-Azure Marketplace has FreeBSD images up to 14.x, while the newest OPNsense
-(26.7) runs on FreeBSD 15, and `opnsense-bootstrap` needs the same FreeBSD
-major version. So the module works in two steps:
+The module starts the VM from a ready OPNsense image in an Azure Compute
+Gallery. [image/](image) builds it, without Azure Marketplace:
 
-1. `opnsense-bootstrap` turns FreeBSD 14.5 into OPNsense **26.1** and reboots.
-2. A one-time boot hook applies minor updates and then the **major upgrade to
-   26.7** (the regular OPNsense upgrade path, as in the GUI or console option
-   12), and removes itself. With `opnsense_upgrade_to = "latest"` it keeps
-   going while a newer major release is offered.
+1. The official **FreeBSD VM image** (`BASIC-CLOUDINIT`, from
+   download.freebsd.org, checksum verified) starts in QEMU.
+2. `opnsense-bootstrap` installs the **newest OPNsense** series directly
+   (26.7 on FreeBSD 15), then the newest minor release.
+3. A first-boot hook replaces the Azure agent. On every boot it reports the VM
+   ready to Azure; on the first boot it grows the file system to the OS disk,
+   installs `config.xml` from the VM's `user_data` and reboots into it.
+4. The disk becomes a VHD and a new image version in the gallery.
 
-The **Azure guest agent** (`azure-agent`, Microsoft WALinuxAgent, packaged by
-OPNsense in its own repository) is installed right after the bootstrap and is
-updated with the other OPNsense packages. The portal shows the VM as *Ready*
-and extensions such as Run Command work. Provisioning by the agent is off (the
-VM is already provisioned) and it does not touch the temporary disk.
+GitHub Actions ([image.yml](.github/workflows/image.yml)) runs this every week
+and publishes a version only when OPNsense has a new release, e.g. OPNsense
+26.7.11p3 as gallery version `26.7.1103`. See [image/README.md](image/README.md)
+to build it in your own subscription.
 
-Each step reboots the VM: allow about **30-40 minutes** after `terraform apply`
-before the firewall is final. Management is reachable only from
-`management_cidrs` during that time. Progress is logged to
-`/var/log/opnsense-bootstrap.log`.
+With `source_image_id` set to the image definition, `terraform apply` takes
+about **4 minutes** and the firewall runs its final configuration. Existing
+firewalls are not replaced by newer images: update them in OPNsense (GUI or
+console option 12).
 
-A prebuilt image (OPNsense 26.7 from the first boot, built by GitHub Actions)
-is planned, see the roadmap.
+`config.xml` travels in `user_data`, which anyone with read access to the VM
+in Azure can read. It holds the root password only as a bcrypt hash, the SSH
+public key and the network settings.
+
+Without `user_data` (a VM made from the image by hand) the firewall stays
+closed: no SSH, no web GUI access, no inbound rules and a random root
+password.
 
 ### VM size and number of LANs
 
@@ -90,13 +96,11 @@ az vm list-skus -l <region> --size <size> \
   --query "[].capabilities[?name=='MaxNetworkInterfaces'].value" -o tsv
 ```
 
-The FreeBSD image is a marketplace image: accept its terms once per
-subscription, either with `accept_marketplace_terms = true` or with:
-
-```sh
-az vm image terms accept --publisher thefreebsdfoundation \
-  --offer freebsd-14_5 --plan 14_5-release-amd64-gen2-ufs
-```
+The image is **Hyper-V generation 2** and uses the `hn` (netvsc) network
+driver. Sizes with MANA network adapters and NVMe disks only (most v6 and v7
+sizes) do not work with it yet. Tested: `Standard_D2ds_v4` (2 vCPU, 3 NICs).
+Other sizes with 3 NICs: `Standard_B2s` and `Standard_B2ms` (2 vCPU),
+`Standard_B4as_v2` (4 vCPU).
 
 ## Inputs
 
@@ -106,19 +110,19 @@ az vm image terms accept --publisher thefreebsdfoundation \
 | `resource_group_name` | Existing resource group | required |
 | `location` | Azure region | required |
 | `wan_subnet_id` | Subnet for WAN (`hn0`) | required |
-| `lan_interfaces` | List of LANs `{ name, subnet_id, private_ip }`; order gives `hn1`, `hn2`... | required |
-| `admin_ssh_public_key` | SSH public key for the initial user | required |
+| `lan_interfaces` | List of LANs `{ name, subnet_id, private_ip, routes }`; order gives `hn1`, `hn2`... | required |
+| `source_image_id` | OPNsense image: gallery image definition (newest version) or version ID | required |
+| `admin_password` | OPNsense root password (GUI, console), at least 12 characters | required |
+| `admin_ssh_public_key` | SSH public key of the OPNsense root account | required |
 | `management_cidrs` | Sources allowed to SSH/GUI on WAN | required |
 | `wan_private_ip` | Static private IP of WAN | `null` (dynamic) |
 | `vm_size` | VM size | `Standard_B2as_v2` |
 | `wan_inbound_ports` | Ports opened from the internet for port forwarding | `[]` |
-| `opnsense_release` | Base release installed by `opnsense-bootstrap` (must match FreeBSD major) | `26.1` |
-| `opnsense_upgrade_to` | `latest`, a major release like `26.7`, or `none` | `latest` |
-| `freebsd_image` | FreeBSD marketplace offer/SKU | FreeBSD 14.5 gen2 UFS |
-| `accept_marketplace_terms` | Accept image terms in the subscription | `false` |
-| `config_xml` | Initial OPNsense `config.xml` | `null` |
+| `hostname` / `domain` | OPNsense host name and domain | `name` / `internal` |
+| `config_xml` | Own initial `config.xml` instead of the generated one | `null` |
+| `admin_username` | User name Azure requires; OPNsense ignores it | `azureuser` |
 | `os_disk_type` / `os_disk_size_gb` | OS disk | `StandardSSD_LRS` / `32` |
-| `accelerated_networking` | Accelerated networking on both NICs | `false` |
+| `accelerated_networking` | Accelerated networking on all NICs | `false` |
 | `tags` | Tags for all resources | `{}` |
 
 ## Outputs
@@ -133,9 +137,10 @@ az vm image terms accept --publisher thefreebsdfoundation \
 
 ## Roadmap
 
-- [ ] v0.1: single firewall, verified bootstrap, automatic upgrade to the newest release, Azure guest agent, default `config.xml`
+- [x] Prebuilt OPNsense image (newest release) from the official FreeBSD image, built weekly by GitHub Actions, published to an Azure Compute Gallery
+- [ ] v0.1: single firewall from the image, generated `config.xml` with several LANs
+- [ ] Public image (Community Gallery), so no own build is needed
 - [ ] v0.3: hub-and-spoke example with VNet peering
-- [ ] v0.4: prebuilt OPNsense image (newest release) built by GitHub Actions and published to an Azure Compute Gallery; module input to use it instead of the bootstrap
 - [ ] v1.0: high availability (two VMs behind an internal load balancer)
 
 ## Support

@@ -40,6 +40,11 @@ variable "admin_password" {
   sensitive   = true
 }
 
+variable "source_image_id" {
+  description = "OPNsense image: Compute Gallery image definition or version ID (see image/)."
+  type        = string
+}
+
 variable "ssh_public_key_path" {
   type    = string
   default = "~/.ssh/id_ed25519.pub"
@@ -94,6 +99,7 @@ module "opnsense" {
   name                = "fw-example"
   resource_group_name = azurerm_resource_group.this.name
   location            = azurerm_resource_group.this.location
+  source_image_id     = var.source_image_id
   vm_size             = "Standard_B4as_v2" # max 3 NICs: WAN + 2 LANs (D4as_v5 allows only 2)
   wan_subnet_id       = azurerm_subnet.wan.id
 
@@ -105,8 +111,6 @@ module "opnsense" {
   admin_password       = var.admin_password
   admin_ssh_public_key = file(pathexpand(var.ssh_public_key_path))
   management_cidrs     = [var.management_cidr]
-
-  accept_marketplace_terms = true
 }
 
 # Each workload subnet sends internet traffic and traffic to the other LAN's

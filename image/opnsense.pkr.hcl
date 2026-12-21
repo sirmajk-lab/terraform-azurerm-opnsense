@@ -106,15 +106,15 @@ build {
   }
 
   provisioner "shell" {
-    execute_command = local.execute_command
+    execute_command   = local.execute_command
     script            = "${path.root}/scripts/10-install-opnsense.sh"
     environment_vars  = ["OPNSENSE_SERIES=${var.opnsense_series}"]
     expect_disconnect = true
   }
 
-  # 2. Latest minor release of the series (base, kernel, packages). May reboot.
+  # 2. Latest minor release of the series (base, kernel, packages), reboot.
   provisioner "shell" {
-    execute_command = local.execute_command
+    execute_command     = local.execute_command
     pause_before        = "1m"
     start_retry_timeout = "30m"
     script              = "${path.root}/scripts/20-update.sh"
@@ -123,7 +123,7 @@ build {
 
   # 3. Azure: first-boot hook, generic config, clean up build traces.
   provisioner "shell" {
-    execute_command = local.execute_command
+    execute_command     = local.execute_command
     pause_before        = "1m"
     start_retry_timeout = "15m"
     inline              = ["mkdir -p /tmp/image-files"]
@@ -136,6 +136,6 @@ build {
 
   provisioner "shell" {
     execute_command = local.execute_command
-    script = "${path.root}/scripts/30-finalize.sh"
+    script          = "${path.root}/scripts/30-finalize.sh"
   }
 }

@@ -8,27 +8,30 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Module skeleton: WAN/LAN NICs with IP forwarding, public IP, WAN NSG,
-  FreeBSD marketplace VM, CustomScript bootstrap to OPNsense.
+- `image/`: builds the OPNsense image from the official FreeBSD VM image
+  (download.freebsd.org, `BASIC-CLOUDINIT`), with Packer and QEMU:
+  `opnsense-bootstrap` installs the newest OPNsense series directly
+  (26.7 on FreeBSD 15). `publish.sh` uploads it to an Azure Compute Gallery.
+- First-boot hook in the image instead of the Azure agent: reports the VM
+  ready, grows the file system, installs `config.xml` from `user_data`.
+- GitHub Actions workflow `image.yml`: weekly build, publishes new OPNsense
+  releases only (OIDC login to Azure, no secrets).
+- `source_image_id` (required): the VM starts from that image.
+- Generated `config.xml`: `hn0` WAN (DHCP), `hn1`.. LANs with static IPs,
+  routes and gateways for the networks behind each LAN, outbound NAT,
+  management rules from `management_cidrs`, root password and SSH key.
 - `examples/basic`: firewall in a new VNet with two LANs, each with a
   workload subnet routed through the firewall.
 
-- `opnsense_upgrade_to` (default `latest`): one-time boot hook that applies
-  minor updates and major upgrades after the bootstrap, so the firewall ends
-  on the newest release (26.7 on FreeBSD 15) although Azure Marketplace only
-  has FreeBSD 14.
-- Azure guest agent: package `azure-agent` from the OPNsense repository,
-  installed after the bootstrap and kept running by a boot hook
-  (provisioning off, temporary disk untouched).
-- Guard in `bootstrap.sh`: when the returning agent replays the extension on
-  a running OPNsense, the bootstrap is skipped.
+### Removed
+
+- **Breaking:** the FreeBSD marketplace image and the CustomScript bootstrap
+  (`opnsense_release`, `opnsense_upgrade_to`, `freebsd_image`,
+  `accept_marketplace_terms`, `scripts/bootstrap.sh`). The CustomScript
+  extension does not run on FreeBSD 14.5 (Python 3.12), and the bootstrap
+  needed 30-40 minutes of upgrades after every deployment.
 
 ### Changed
-
-- Defaults: FreeBSD image 14.5, base release `opnsense_release = "26.1"`
-  (the newest release built on FreeBSD 14).
-- The optional `config_xml` is written to `/conf/config.xml`, which
-  `opnsense-bootstrap` keeps (it wipes `/conf` only for a factory reset).
 
 - **Breaking:** `lan_subnet_id` / `lan_private_ip` replaced by
   `lan_interfaces` (list, 1 to 7 LANs: `hn1`, `hn2`...), and output

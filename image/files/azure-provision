@@ -59,10 +59,15 @@ report_ready() {
 }
 
 grow_rootfs() {
-  if [ -x /etc/rc.d/growfs ]; then
-    /etc/rc.d/growfs onestart >> "$LOG" 2>&1 && log "root file system grown" && return 0
+  if [ ! -x /etc/rc.d/growfs ]; then
+    log "growfs missing, the root file system keeps the image size"
+    return 0
   fi
-  log "growfs not done, the root file system keeps the image size"
+  # Output to /dev/null, not to the log: growfs suspends writes to the root
+  # file system, and writing to a file on it fails with "UFSSUSPEND:
+  # Resource deadlock avoided".
+  /etc/rc.d/growfs onestart > /dev/null 2>&1
+  log "root file system: $(df -h / | awk 'NR == 2 { print $2 }')"
 }
 
 apply_user_data() {

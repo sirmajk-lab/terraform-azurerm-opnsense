@@ -29,5 +29,18 @@ jobs:
           terraform init -backend=false
           terraform validate
 
-      - name: bootstrap.sh syntax
-        run: sh -n scripts/bootstrap.sh
+      - name: image scripts syntax
+        run: |
+          for f in image/build.sh image/publish.sh; do bash -n "$f"; done
+          for f in image/scripts/*.sh image/files/azure-provision image/files/shutdown.sh; do sh -n "$f"; done
+
+      - uses: hashicorp/setup-packer@v3
+
+      - name: packer validate
+        working-directory: image
+        run: |
+          packer init opnsense.pkr.hcl
+          packer fmt -check opnsense.pkr.hcl
+          touch /tmp/k /tmp/k.pub /tmp/i.qcow2
+          packer validate -var freebsd_image=/tmp/i.qcow2 -var opnsense_series=26.7 \
+            -var ssh_public_key_file=/tmp/k.pub -var ssh_private_key_file=/tmp/k opnsense.pkr.hcl

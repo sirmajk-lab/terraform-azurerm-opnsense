@@ -1,6 +1,4 @@
 locals {
-  image_publisher = "thefreebsdfoundation"
-
   # LAN NICs keyed by name; "device" is the interface name OPNsense will see.
   lans = {
     for i, l in var.lan_interfaces : l.name => merge(l, { device = "hn${i + 1}" })
@@ -52,12 +50,6 @@ locals {
   })
 
   config_xml = coalesce(var.config_xml, local.default_config_xml)
-
-  bootstrap_args = join(" ", [
-    var.opnsense_release,
-    var.opnsense_upgrade_to,
-    base64encode(local.config_xml),
-  ])
 }
 
 # Address prefix of each LAN subnet: netmask and Azure gateway for config.xml.
@@ -68,15 +60,6 @@ data "azurerm_subnet" "lan" {
   name                 = split("/", each.value.subnet_id)[10]
   virtual_network_name = split("/", each.value.subnet_id)[8]
   resource_group_name  = split("/", each.value.subnet_id)[4]
-}
-
-# --- Marketplace terms of the FreeBSD image (once per subscription) ---------
-
-resource "azurerm_marketplace_agreement" "freebsd" {
-  count     = var.accept_marketplace_terms ? 1 : 0
-  publisher = local.image_publisher
-  offer     = var.freebsd_image.offer
-  plan      = var.freebsd_image.sku
 }
 
 # --- WAN: public IP, NIC, NSG ---------------------------------------------
@@ -167,7 +150,7 @@ resource "azurerm_network_interface" "lan" {
   }
 }
 
-# --- VM: FreeBSD marketplace image, converted to OPNsense on first boot ---
+# --- VM from the OPNsense image -------------------------------------------
 
 resource "azurerm_linux_virtual_machine" "this" {
   name                  = var.name
@@ -190,48 +173,20 @@ resource "azurerm_linux_virtual_machine" "this" {
     disk_size_gb         = var.os_disk_size_gb
   }
 
-  source_image_reference {
-    publisher = local.image_publisher
-    offer     = var.freebsd_image.offer
-    sku       = var.freebsd_image.sku
-    version   = var.freebsd_image.version
-  }
+  source_image_id = var.source_image_id
 
-  plan {
-    publisher = local.image_publisher
-    product   = var.freebsd_image.offer
-    name      = var.freebsd_image.sku
-  }
+  # The image has no Azure agent: its first-boot hook reports the VM ready
+  # and installs this config.xml (read from the instance metadata service).
+  user_data                  = base64encode(local.config_xml)
+  provision_vm_agent         = false
+  allow_extension_operations = false
 
   # Serial console in the portal: the only way in if the firewall locks you out.
   boot_diagnostics {}
 
   lifecycle {
-    # OPNsense owns the OS after bootstrap; do not let Terraform rebuild it
-    # because of image or key drift.
-    ignore_changes = [source_image_reference, admin_ssh_key]
-  }
-
-  depends_on = [azurerm_marketplace_agreement.freebsd]
-}
-
-# --- Bootstrap: install OPNsense, then reboot -----------------------------
-
-resource "azurerm_virtual_machine_extension" "bootstrap" {
-  name                       = "opnsense-bootstrap"
-  virtual_machine_id         = azurerm_linux_virtual_machine.this.id
-  publisher                  = "Microsoft.OSTCExtensions"
-  type                       = "CustomScriptForLinux"
-  type_handler_version       = "1.5"
-  auto_upgrade_minor_version = false
-  tags                       = var.tags
-
-  protected_settings = jsonencode({
-    commandToExecute = "echo '${filebase64("${path.module}/scripts/bootstrap.sh")}' | b64decode -r > /tmp/bootstrap.sh && sh /tmp/bootstrap.sh ${local.bootstrap_args}"
-  })
-
-  lifecycle {
-    # Runs once. Re-running it on a live firewall would reinstall OPNsense.
-    ignore_changes = [protected_settings]
+    # OPNsense owns its configuration after the first boot (config.xml is
+    # read once). A newer image or an edited config must not rebuild the VM.
+    ignore_changes = [source_image_id, admin_ssh_key, user_data]
   }
 }
