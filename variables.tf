@@ -23,19 +23,37 @@ variable "wan_subnet_id" {
   type        = string
 }
 
-variable "lan_subnet_id" {
-  description = "ID of the subnet for the LAN (trusted) interface hn1. Route tables of other subnets point to its IP."
-  type        = string
+variable "lan_interfaces" {
+  description = <<-EOT
+    Trusted (LAN) interfaces, in order: the first is hn1 (OPNsense LAN), the
+    next ones hn2, hn3... (OPT1, OPT2...). Each needs its own subnet.
+    private_ip is recommended, because it is the next hop in route tables.
+    The VM size limits the number of NICs (WAN + LANs), see README.
+  EOT
+  type = list(object({
+    name       = string
+    subnet_id  = string
+    private_ip = optional(string)
+  }))
+
+  validation {
+    condition     = length(var.lan_interfaces) >= 1 && length(var.lan_interfaces) <= 7
+    error_message = "Give 1 to 7 LAN interfaces."
+  }
+
+  validation {
+    condition     = length(distinct([for l in var.lan_interfaces : l.name])) == length(var.lan_interfaces)
+    error_message = "LAN interface names must be unique."
+  }
+
+  validation {
+    condition     = alltrue([for l in var.lan_interfaces : can(regex("^[a-z0-9-]{1,20}$", l.name))])
+    error_message = "LAN interface names: 1-20 lowercase letters, digits or hyphens."
+  }
 }
 
 variable "wan_private_ip" {
   description = "Static private IP for the WAN NIC. null = dynamic."
-  type        = string
-  default     = null
-}
-
-variable "lan_private_ip" {
-  description = "Static private IP for the LAN NIC. Recommended, because it is the next hop in route tables. null = dynamic."
   type        = string
   default     = null
 }
@@ -99,7 +117,7 @@ variable "accept_marketplace_terms" {
 }
 
 variable "config_xml" {
-  description = "Optional OPNsense config.xml content applied before the first boot (hn0 = WAN, hn1 = LAN, both DHCP). null = OPNsense defaults."
+  description = "Optional OPNsense config.xml content applied before the first boot (hn0 = WAN, hn1 = LAN, hn2... = OPT1..., all DHCP). null = OPNsense defaults."
   type        = string
   default     = null
   sensitive   = true
@@ -118,7 +136,7 @@ variable "os_disk_size_gb" {
 }
 
 variable "accelerated_networking" {
-  description = "Enable accelerated networking on both NICs. Not supported by B-series sizes."
+  description = "Enable accelerated networking on all NICs (check that the VM size supports it)."
   type        = bool
   default     = false
 }

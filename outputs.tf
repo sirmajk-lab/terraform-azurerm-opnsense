@@ -18,7 +18,18 @@ output "wan_private_ip" {
   value       = azurerm_network_interface.wan.private_ip_address
 }
 
-output "lan_private_ip" {
-  description = "Private IP of the LAN NIC (hn1). Use it as next_hop_in_ip_address in route tables."
-  value       = azurerm_network_interface.lan.private_ip_address
+output "lan_private_ips" {
+  description = "Private IP of each LAN NIC, by name. Use it as next_hop_in_ip_address in the route tables of that network."
+  value       = { for k, nic in azurerm_network_interface.lan : k => nic.private_ip_address }
+}
+
+output "lan_interfaces" {
+  description = "Each LAN by name: OPNsense device (hn1, hn2...), private IP and NIC ID."
+  value = {
+    for k, l in local.lans : k => {
+      device     = l.device
+      private_ip = azurerm_network_interface.lan[k].private_ip_address
+      nic_id     = azurerm_network_interface.lan[k].id
+    }
+  }
 }

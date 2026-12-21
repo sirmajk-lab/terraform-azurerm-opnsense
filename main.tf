@@ -1,6 +1,17 @@
 locals {
   image_publisher = "thefreebsdfoundation"
 
+  # LAN NICs keyed by name; "device" is the interface name OPNsense will see.
+  lans = {
+    for i, l in var.lan_interfaces : l.name => merge(l, { device = "hn${i + 1}" })
+  }
+
+  # NIC order on the VM decides hn0, hn1, hn2...: WAN first, then LANs as given.
+  nic_ids = concat(
+    [azurerm_network_interface.wan.id],
+    [for l in var.lan_interfaces : azurerm_network_interface.lan[l.name].id],
+  )
+
   bootstrap_args = join(" ", compact([
     var.opnsense_release,
     var.config_xml == null ? "" : base64encode(var.config_xml),
@@ -84,10 +95,12 @@ resource "azurerm_network_interface_security_group_association" "wan" {
   network_security_group_id = azurerm_network_security_group.wan.id
 }
 
-# --- LAN: NIC (next hop for the protected subnets) -------------------------
+# --- LAN: one NIC per trusted network (next hop for its subnets) -----------
 
 resource "azurerm_network_interface" "lan" {
-  name                           = "nic-${var.name}-lan"
+  for_each = local.lans
+
+  name                           = "nic-${var.name}-${each.key}"
   resource_group_name            = var.resource_group_name
   location                       = var.location
   ip_forwarding_enabled          = true
@@ -95,10 +108,10 @@ resource "azurerm_network_interface" "lan" {
   tags                           = var.tags
 
   ip_configuration {
-    name                          = "lan"
-    subnet_id                     = var.lan_subnet_id
-    private_ip_address_allocation = var.lan_private_ip == null ? "Dynamic" : "Static"
-    private_ip_address            = var.lan_private_ip
+    name                          = each.key
+    subnet_id                     = each.value.subnet_id
+    private_ip_address_allocation = each.value.private_ip == null ? "Dynamic" : "Static"
+    private_ip_address            = each.value.private_ip
   }
 }
 
@@ -110,7 +123,7 @@ resource "azurerm_linux_virtual_machine" "this" {
   location              = var.location
   size                  = var.vm_size
   admin_username        = var.admin_username
-  network_interface_ids = [azurerm_network_interface.wan.id, azurerm_network_interface.lan.id]
+  network_interface_ids = local.nic_ids
   tags                  = var.tags
 
   admin_ssh_key {

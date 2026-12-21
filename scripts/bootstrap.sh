@@ -14,7 +14,7 @@ echo "$(date) start, release ${RELEASE}" >> "$LOG"
 
 fetch -o /tmp/opnsense-bootstrap.sh "$BOOTSTRAP_URL" >> "$LOG" 2>&1
 
-# Optional ready-made config: hn0 = WAN, hn1 = LAN, both DHCP (Azure assigns
+# Optional ready-made config: hn0 = WAN, hn1 = LAN, hn2... = OPT1..., all DHCP (Azure assigns
 # the IPs on the NICs), "block private networks" off on WAN (the WAN IP is
 # private, Azure NATs the public IP), SSH and serial console enabled.
 # TODO: check that opnsense-bootstrap keeps /usr/local/etc/config.xml.

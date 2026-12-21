@@ -19,7 +19,7 @@ the price of the VM, with a web GUI, IPsec, NAT, FQDN aliases and IDS/IPS.
 |---|---|
 | Public IP (Standard, static) | WAN address, egress IP of the protected subnets |
 | NIC `hn0` WAN + NSG | Internet side; management (22/443) only from `management_cidrs` |
-| NIC `hn1` LAN | Trusted side; next hop for route tables of other subnets |
+| NIC per LAN: `hn1`, `hn2`... | Trusted networks (`lan_interfaces`, 1 to 7); each is the next hop for route tables of its subnets |
 | Linux VM (FreeBSD marketplace image) | Converted to OPNsense on first boot |
 | CustomScript extension | Runs `opnsense-bootstrap` once |
 | Marketplace agreement (optional) | Accepts the FreeBSD image terms |
@@ -33,19 +33,36 @@ Both NICs have IP forwarding enabled. Boot diagnostics are on, so the
 module "opnsense" {
   source = "github.com/sirmajk-lab/terraform-azurerm-opnsense?ref=v0.1.0"
 
-  name                 = "fw1"
-  resource_group_name  = "rg-hub"
-  location             = "polandcentral"
-  wan_subnet_id        = azurerm_subnet.wan.id
-  lan_subnet_id        = azurerm_subnet.lan.id
-  lan_private_ip       = "10.0.1.4"
+  name                = "fw1"
+  resource_group_name = "rg-hub"
+  location            = "polandcentral"
+  vm_size             = "Standard_B4as_v2" # 3 NICs
+  wan_subnet_id       = azurerm_subnet.wan.id
+
+  lan_interfaces = [
+    { name = "lan1", subnet_id = azurerm_subnet.lan1.id, private_ip = "10.0.1.4" }, # hn1
+    { name = "lan2", subnet_id = azurerm_subnet.lan2.id, private_ip = "10.0.2.4" }, # hn2
+  ]
+
   admin_ssh_public_key = file("~/.ssh/id_ed25519.pub")
   management_cidrs     = ["203.0.113.10/32"]
 }
 ```
 
 Then point the route tables of the protected subnets at
-`module.opnsense.lan_private_ip`. See [examples/basic](examples/basic).
+`module.opnsense.lan_private_ips["lan1"]` (or `"lan2"`). Add a route for the
+other LAN's prefix too, otherwise Azure delivers LAN-to-LAN traffic directly
+and bypasses the firewall. See [examples/basic](examples/basic).
+
+### VM size and number of LANs
+
+Every LAN is one more NIC, and each VM size has a NIC limit. Check it before
+adding LANs:
+
+```sh
+az vm list-skus -l <region> --size <size> \
+  --query "[].capabilities[?name=='MaxNetworkInterfaces'].value" -o tsv
+```
 
 The FreeBSD image is a marketplace image: accept its terms once per
 subscription, either with `accept_marketplace_terms = true` or with:
@@ -63,10 +80,10 @@ az vm image terms accept --publisher thefreebsdfoundation \
 | `resource_group_name` | Existing resource group | required |
 | `location` | Azure region | required |
 | `wan_subnet_id` | Subnet for WAN (`hn0`) | required |
-| `lan_subnet_id` | Subnet for LAN (`hn1`) | required |
+| `lan_interfaces` | List of LANs `{ name, subnet_id, private_ip }`; order gives `hn1`, `hn2`... | required |
 | `admin_ssh_public_key` | SSH public key for the initial user | required |
 | `management_cidrs` | Sources allowed to SSH/GUI on WAN | required |
-| `wan_private_ip` / `lan_private_ip` | Static private IPs | `null` (dynamic) |
+| `wan_private_ip` | Static private IP of WAN | `null` (dynamic) |
 | `vm_size` | VM size | `Standard_B2as_v2` |
 | `wan_inbound_ports` | Ports opened from the internet for port forwarding | `[]` |
 | `opnsense_release` | OPNsense release to install | `25.7` |
@@ -83,7 +100,8 @@ az vm image terms accept --publisher thefreebsdfoundation \
 |---|---|
 | `public_ip_address` | WAN public IP |
 | `wan_private_ip` | WAN NIC private IP |
-| `lan_private_ip` | LAN NIC private IP, the next hop for route tables |
+| `lan_private_ips` | Map LAN name → private IP, the next hop for route tables |
+| `lan_interfaces` | Map LAN name → `{ device, private_ip, nic_id }` |
 | `vm_id`, `vm_name` | The VM |
 
 ## Roadmap
