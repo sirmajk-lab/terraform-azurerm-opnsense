@@ -13,8 +13,8 @@
 #   IMAGE_WORK_DIR          build.sh output, default image/work
 #   FORCE                   1 = publish even if this OPNsense version exists
 #
-# Gallery versions are numbers only, so OPNsense 26.7.3_1 becomes 26.7.301
-# (patch * 100 + package revision); the exact versions go into the tags.
+# Gallery versions are numbers only, so OPNsense 26.7.11p3 (or 26.7.11_3)
+# becomes 26.7.1103 (patch * 100 + hotfix); the exact versions go into tags.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -26,11 +26,13 @@ source "$WORK/build-info.env"
 DEF="${AZURE_IMAGE_DEFINITION:-opnsense}"
 REGIONS="${AZURE_TARGET_REGIONS:-$AZURE_LOCATION}"
 
-# 26.7 -> 26.7.0, 26.7.3 -> 26.7.300, 26.7.3_1 -> 26.7.301
-IFS=. read -r MAJ MIN REST <<< "${OPNSENSE_VERSION%%_*}"
-PATCH="${REST:-0}"
-REV=0
-[[ "$OPNSENSE_VERSION" == *_* ]] && REV="${OPNSENSE_VERSION##*_}"
+# 26.7 -> 26.7.0, 26.7.11 -> 26.7.1100, 26.7.11p3 / 26.7.11_3 -> 26.7.1103
+[[ "$OPNSENSE_VERSION" =~ ^([0-9]+)\.([0-9]+)(\.([0-9]+))?([p_]([0-9]+))?$ ]] ||
+  { echo "unexpected OPNsense version: $OPNSENSE_VERSION" >&2; exit 1; }
+MAJ="${BASH_REMATCH[1]}"
+MIN="${BASH_REMATCH[2]}"
+PATCH="${BASH_REMATCH[4]:-0}"
+REV="${BASH_REMATCH[6]:-0}"
 GALLERY_VERSION="$MAJ.$MIN.$((PATCH * 100 + REV))"
 echo "==> OPNsense $OPNSENSE_VERSION (FreeBSD $FREEBSD_RELEASE) -> gallery version $GALLERY_VERSION"
 

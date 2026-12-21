@@ -74,7 +74,7 @@ packer build -color=false \
   -var "accelerator=$ACCEL" \
   opnsense.pkr.hcl | tee "$PACKER_LOG_FILE"
 
-VERSION=$(sed -n 's/.*==> OPNsense \([0-9][0-9._]*\) on .*/\1/p' "$PACKER_LOG_FILE" | tail -n 1)
+VERSION=$(sed -n 's/.*==> OPNsense \([0-9][0-9._a-z]*\) on .*/\1/p' "$PACKER_LOG_FILE" | tail -n 1)
 [ -n "$VERSION" ] || VERSION="$SERIES"
 rm -f "$WORK/build-key" "$WORK/build-key.pub"
 
