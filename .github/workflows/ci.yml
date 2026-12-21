@@ -41,6 +41,7 @@ jobs:
         run: |
           packer init opnsense.pkr.hcl
           packer fmt -check opnsense.pkr.hcl
-          touch /tmp/k /tmp/k.pub /tmp/i.qcow2
+          ssh-keygen -q -t ed25519 -N '' -f /tmp/k
+          touch /tmp/i.qcow2
           packer validate -var freebsd_image=/tmp/i.qcow2 -var opnsense_series=26.7 \
             -var ssh_public_key_file=/tmp/k.pub -var ssh_private_key_file=/tmp/k opnsense.pkr.hcl
