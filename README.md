@@ -63,10 +63,16 @@ Gallery. [image/](image) builds it, without Azure Marketplace:
    download.freebsd.org, checksum verified) starts in QEMU.
 2. `opnsense-bootstrap` installs the **newest OPNsense** series directly
    (26.7 on FreeBSD 15), then the newest minor release.
-3. A first-boot hook replaces the Azure agent. On every boot it reports the VM
-   ready to Azure; on the first boot it grows the file system to the OS disk,
-   installs `config.xml` from the VM's `user_data` and reboots into it.
-4. The disk becomes a VHD and a new image version in the gallery.
+3. A first-boot hook provisions the VM instead of the Azure agent. On every
+   boot it reports the VM ready to Azure; on the first boot it grows the file
+   system to the OS disk, installs `config.xml` from the VM's `user_data` and
+   reboots into it.
+4. The Azure guest agent (`azure-agent` from the OPNsense repository) only
+   reports the VM status to the portal. **VM extensions are off** (Run
+   Command, CustomScript, VMAccess, Azure Monitor Agent): Azure ships them as
+   Linux programs, and running them would need the Linux ABI layer on the
+   firewall. Use SSH, the serial console or the OPNsense API instead.
+5. The disk becomes a VHD and a new image version in the gallery.
 
 GitHub Actions ([image.yml](.github/workflows/image.yml)) runs this every week
 and publishes a version only when OPNsense has a new release, e.g. OPNsense

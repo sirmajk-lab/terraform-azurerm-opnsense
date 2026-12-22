@@ -16,6 +16,10 @@ project uses [Semantic Versioning](https://semver.org/).
   ready, grows the file system, installs `config.xml` from `user_data`.
 - GitHub Actions workflow `image.yml`: weekly build, publishes new OPNsense
   releases only (OIDC login to Azure, no secrets).
+- Azure guest agent in the image, for the VM status in the portal only.
+  VM extensions are disabled: they are Linux programs (tested: Run Command
+  fails with "Exec format error"), and enabling the Linux ABI layer on a
+  firewall would weaken it.
 - `source_image_id` (required): the VM starts from that image.
 - Generated `config.xml`: `hn0` WAN (DHCP), `hn1`.. LANs with static IPs,
   routes and gateways for the networks behind each LAN, outbound NAT,

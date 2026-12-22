@@ -12,9 +12,11 @@ sysctl -n kern.conftxt | grep -Ei 'hyperv|hv_|netvsc|storvsc' || echo "    (no h
 [ -x /etc/rc.d/growfs ] && echo "==> growfs available" || echo "==> WARNING: /etc/rc.d/growfs missing, first boot will not grow the disk"
 
 # Azure guest agent (WALinuxAgent, package azure-agent from the OPNsense
-# repository): VM status in the portal, extensions such as Run Command.
-# Provisioning stays with our first-boot hook; the agent does not touch the
-# temporary disk, swap or SSH host keys, and is updated with OPNsense.
+# repository), for the VM status in the portal only. Extensions stay off:
+# Azure ships them as Linux programs (Run Command, CustomScript, VMAccess),
+# which would need the Linux ABI layer on the firewall. Provisioning stays
+# with our first-boot hook; the agent does not touch the temporary disk,
+# swap or SSH host keys, and is updated with OPNsense.
 pkg install -y azure-agent
 CONF=/usr/local/etc/waagent.conf
 [ -f "$CONF" ] || cp "$CONF.sample" "$CONF"
@@ -31,7 +33,7 @@ setconf Provisioning.RegenerateSshHostKeyPair n
 setconf Provisioning.DeleteRootPassword n
 setconf ResourceDisk.Format n
 setconf ResourceDisk.EnableSwap n
-setconf Extensions.Enabled y
+setconf Extensions.Enabled n
 setconf AutoUpdate.Enabled n
 setconf AutoUpdate.UpdateToLatestVersion n
 setconf OS.EnableFirewall n

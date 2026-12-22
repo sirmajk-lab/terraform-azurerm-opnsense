@@ -178,10 +178,11 @@ resource "azurerm_linux_virtual_machine" "this" {
 
   # The image's first-boot hook reports the VM ready and installs this
   # config.xml (read from the instance metadata service). The Azure agent in
-  # the image does not provision; it reports status and runs extensions.
+  # the image only reports the VM status. Extensions are off: Azure ships
+  # them as Linux programs, which do not run on OPNsense (FreeBSD).
   user_data                  = base64encode(local.config_xml)
   provision_vm_agent         = true
-  allow_extension_operations = true
+  allow_extension_operations = false
 
   # Serial console in the portal: the only way in if the firewall locks you out.
   boot_diagnostics {}

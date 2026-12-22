@@ -8,8 +8,8 @@
 # First boot only:  grow the root file system to the OS disk size, then take
 #                   config.xml from the VM's user data (the Terraform module
 #                   sends one), install it and reboot into it.
-# Then:             start the Azure guest agent (status in the portal,
-#                   extensions). Its provisioning is off: this hook does it.
+# Then:             start the Azure guest agent (VM status in the portal;
+#                   no provisioning, no extensions).
 #
 # Log: /var/log/azure-provision.log
 
