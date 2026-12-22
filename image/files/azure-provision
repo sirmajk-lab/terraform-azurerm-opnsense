@@ -8,6 +8,8 @@
 # First boot only:  grow the root file system to the OS disk size, then take
 #                   config.xml from the VM's user data (the Terraform module
 #                   sends one), install it and reboot into it.
+# Then:             start the Azure guest agent (status in the portal,
+#                   extensions). Its provisioning is off: this hook does it.
 #
 # Log: /var/log/azure-provision.log
 
@@ -103,19 +105,30 @@ apply_user_data() {
   return 0
 }
 
+start_agent() {
+  [ -x /usr/local/etc/rc.d/waagent ] || return 0
+  if service waagent onestatus > /dev/null 2>&1; then
+    return 0
+  fi
+  service waagent onestart > /dev/null 2>&1 && log "azure agent started" ||
+    log "azure agent did not start, see /var/log/waagent.log"
+}
+
 main() {
   report_ready
 
-  [ -f "$DONE" ] && exit 0
-  log "first boot"
-  grow_rootfs
-  if apply_user_data; then
+  if [ ! -f "$DONE" ]; then
+    log "first boot"
+    grow_rootfs
     touch "$DONE"
-    log "rebooting into the new config"
-    /usr/local/etc/rc.reboot || /sbin/shutdown -r now
-  else
-    touch "$DONE"
+    if apply_user_data; then
+      log "rebooting into the new config"
+      /usr/local/etc/rc.reboot || /sbin/shutdown -r now
+      exit 0
+    fi
   fi
+
+  start_agent
 }
 
 main >> "$LOG" 2>&1 & # do not hold up the boot

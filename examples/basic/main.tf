@@ -45,6 +45,36 @@ variable "source_image_id" {
   type        = string
 }
 
+variable "vnet_address_space" {
+  description = "Address space of the example VNet."
+  type        = list(string)
+  default     = ["10.100.0.0/16"]
+}
+
+variable "wan_prefix" {
+  description = "Subnet of the firewall WAN NIC (hn0). Azure gateway = first host, e.g. 10.100.0.1."
+  type        = string
+  default     = "10.100.0.0/26"
+}
+
+variable "lans" {
+  description = <<-EOT
+    LAN networks, in NIC order (hn1, hn2...): the subnet of the firewall LAN
+    NIC, its fixed IP, and the workload subnet behind it that is routed
+    through the firewall. OPNsense gets a gateway <LAN>_GW on the first host
+    of nic_prefix (e.g. 10.100.1.1) and a static route to workload_prefix.
+  EOT
+  type = map(object({
+    nic_prefix      = string
+    nic_ip          = string
+    workload_prefix = string
+  }))
+  default = {
+    lan1 = { nic_prefix = "10.100.1.0/26", nic_ip = "10.100.1.4", workload_prefix = "10.100.11.0/24" }
+    lan2 = { nic_prefix = "10.100.2.0/26", nic_ip = "10.100.2.4", workload_prefix = "10.100.12.0/24" }
+  }
+}
+
 variable "ssh_public_key_path" {
   type    = string
   default = "~/.ssh/id_ed25519.pub"
@@ -59,22 +89,18 @@ resource "azurerm_virtual_network" "this" {
   name                = "vnet-opnsense-example"
   resource_group_name = azurerm_resource_group.this.name
   location            = azurerm_resource_group.this.location
-  address_space       = ["10.100.0.0/16"]
+  address_space       = var.vnet_address_space
 }
 
 resource "azurerm_subnet" "wan" {
   name                 = "snet-wan"
   resource_group_name  = azurerm_resource_group.this.name
   virtual_network_name = azurerm_virtual_network.this.name
-  address_prefixes     = ["10.100.0.0/26"]
+  address_prefixes     = [var.wan_prefix]
 }
 
 locals {
-  # Firewall LAN NIC subnet, its fixed IP, and the workload subnet behind it.
-  lans = {
-    lan1 = { nic_prefix = "10.100.1.0/26", nic_ip = "10.100.1.4", workload_prefix = "10.100.11.0/24" }
-    lan2 = { nic_prefix = "10.100.2.0/26", nic_ip = "10.100.2.4", workload_prefix = "10.100.12.0/24" }
-  }
+  lans = var.lans
 }
 
 resource "azurerm_subnet" "lan" {
@@ -103,9 +129,14 @@ module "opnsense" {
   vm_size             = "Standard_B4as_v2" # max 3 NICs: WAN + 2 LANs (D4as_v5 allows only 2)
   wan_subnet_id       = azurerm_subnet.wan.id
 
+  # Map keys in sorted order give hn1, hn2... (lan1 -> hn1, lan2 -> hn2).
   lan_interfaces = [
-    { name = "lan1", subnet_id = azurerm_subnet.lan["lan1"].id, private_ip = local.lans.lan1.nic_ip, routes = [local.lans.lan1.workload_prefix] },
-    { name = "lan2", subnet_id = azurerm_subnet.lan["lan2"].id, private_ip = local.lans.lan2.nic_ip, routes = [local.lans.lan2.workload_prefix] },
+    for k in sort(keys(local.lans)) : {
+      name       = k
+      subnet_id  = azurerm_subnet.lan[k].id
+      private_ip = local.lans[k].nic_ip
+      routes     = [local.lans[k].workload_prefix]
+    }
   ]
 
   admin_password       = var.admin_password

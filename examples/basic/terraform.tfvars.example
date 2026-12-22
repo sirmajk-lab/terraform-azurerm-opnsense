@@ -1,0 +1,31 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored.
+# The root password goes in an environment variable, not here:
+#   export TF_VAR_admin_password='...'        (PowerShell: $env:TF_VAR_admin_password = '...')
+
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "swedencentral"
+
+# Your public IP: SSH and web GUI on the firewall WAN accept only this source.
+management_cidr = "203.0.113.10/32"
+
+# OPNsense image: gallery image definition (newest version), see image/README.md.
+source_image_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-opnsense-images/providers/Microsoft.Compute/galleries/gal_opnsense/images/opnsense"
+
+ssh_public_key_path = "~/.ssh/id_ed25519.pub"
+
+# --- Networks ----------------------------------------------------------------
+#
+#   internet ── WAN hn0 10.100.0.0/26 (gateway WAN_DHCP 10.100.0.1)
+#                 ├─ LAN1 hn1 10.100.1.4 (LAN1_GW 10.100.1.1) ── workload 10.100.11.0/24
+#                 └─ LAN2 hn2 10.100.2.4 (LAN2_GW 10.100.2.1) ── workload 10.100.12.0/24
+#
+# The gateways are the Azure gateway of each subnet (its first host); the
+# module derives them, they are not set here.
+
+vnet_address_space = ["10.100.0.0/16"]
+wan_prefix         = "10.100.0.0/26"
+
+lans = {
+  lan1 = { nic_prefix = "10.100.1.0/26", nic_ip = "10.100.1.4", workload_prefix = "10.100.11.0/24" }
+  lan2 = { nic_prefix = "10.100.2.0/26", nic_ip = "10.100.2.4", workload_prefix = "10.100.12.0/24" }
+}

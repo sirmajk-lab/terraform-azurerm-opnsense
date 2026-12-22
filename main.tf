@@ -176,11 +176,12 @@ resource "azurerm_linux_virtual_machine" "this" {
 
   source_image_id = var.source_image_id
 
-  # The image has no Azure agent: its first-boot hook reports the VM ready
-  # and installs this config.xml (read from the instance metadata service).
+  # The image's first-boot hook reports the VM ready and installs this
+  # config.xml (read from the instance metadata service). The Azure agent in
+  # the image does not provision; it reports status and runs extensions.
   user_data                  = base64encode(local.config_xml)
-  provision_vm_agent         = false
-  allow_extension_operations = false
+  provision_vm_agent         = true
+  allow_extension_operations = true
 
   # Serial console in the portal: the only way in if the firewall locks you out.
   boot_diagnostics {}
