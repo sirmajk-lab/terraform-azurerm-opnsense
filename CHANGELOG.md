@@ -6,6 +6,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
 ### Fixed
 
 - Generated firewall rules and outbound NAT are now written to the current
@@ -19,7 +21,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - Public image in the Azure Community Gallery
   (`/communityGalleries/majkdevops-e17b3876-3281-4023-bed6-da3fd18643e9/images/opnsense`),
-  regions swedencentral and polandcentral; the weekly build publishes there.
+  regions swedencentral, polandcentral and spaincentral; the weekly build
+  publishes there and keeps the newest 2 versions.
 
 ## [0.1.0] - 2026-12-22
 
