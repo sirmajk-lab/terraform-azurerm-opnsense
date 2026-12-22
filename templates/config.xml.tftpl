@@ -33,6 +33,9 @@
     <timeservers>0.opnsense.pool.ntp.org 1.opnsense.pool.ntp.org 2.opnsense.pool.ntp.org 3.opnsense.pool.ntp.org</timeservers>
     <webgui>
       <protocol>https</protocol>
+      <!-- The VM sees only its private WAN IP; the public IP is Azure NAT.
+           Without it the GUI rejects logins (HTTP_REFERER check). -->
+      <althostnames>${public_ip}</althostnames>
     </webgui>
     <disablenatreflection>yes</disablenatreflection>
     <usevirtualterminal>1</usevirtualterminal>

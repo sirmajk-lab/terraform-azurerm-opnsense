@@ -19,7 +19,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - `source_image_id` (required): the VM starts from that image.
 - Generated `config.xml`: `hn0` WAN (DHCP), `hn1`.. LANs with static IPs,
   routes and gateways for the networks behind each LAN, outbound NAT,
-  management rules from `management_cidrs`, root password and SSH key.
+  management rules from `management_cidrs`, root password and SSH key, the
+  public IP as an allowed GUI host name (OPNsense checks HTTP_REFERER and
+  sees only the private WAN IP).
 - `examples/basic`: firewall in a new VNet with two LANs, each with a
   workload subnet routed through the firewall.
 

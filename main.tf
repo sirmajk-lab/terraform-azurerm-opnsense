@@ -45,6 +45,7 @@ locals {
     root_password_hash       = bcrypt(var.admin_password, 10)
     root_authorized_keys_b64 = base64encode(trimspace(var.admin_ssh_public_key))
     management_cidrs         = var.management_cidrs
+    public_ip                = azurerm_public_ip.wan.ip_address
     lans                     = local.config_lans
     routes                   = local.config_routes
   })
