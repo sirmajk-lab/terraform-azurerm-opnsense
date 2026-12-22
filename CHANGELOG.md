@@ -6,6 +6,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Public image in the Azure Community Gallery
+  (`/communityGalleries/majkdevops-e17b3876-3281-4023-bed6-da3fd18643e9/images/opnsense`),
+  regions swedencentral and polandcentral; the weekly build publishes there.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

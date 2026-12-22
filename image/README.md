@@ -21,6 +21,19 @@ FreeBSD 15.x BASIC-CLOUDINIT (download.freebsd.org, SHA-512 verified)
 | `files/build-config.xml` | Config used only during the build (SSH with a temporary key) |
 | `publish.sh` | Uploads the VHD and creates the gallery version |
 
+A public build is in the Azure Community Gallery, see the main
+[README](../README.md#the-opnsense-image). Build your own only if you want
+the image in your subscription.
+
+To publish your gallery to the community as well, create it with community
+sharing (it cannot be switched on later), then run
+`az sig share enable-community`:
+
+```sh
+az sig create -g $RG -r <gallery> --permissions Community \
+  --publisher-uri <url> --publisher-email <email> --eula <url> --public-name-prefix <prefix>
+```
+
 ## Build with GitHub Actions (recommended)
 
 The workflow [image.yml](../.github/workflows/image.yml) runs every Monday and

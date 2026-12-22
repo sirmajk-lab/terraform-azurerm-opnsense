@@ -35,7 +35,7 @@ module "opnsense" {
   resource_group_name = "rg-hub"
   location            = "polandcentral"
   vm_size             = "Standard_B4as_v2" # 3 NICs
-  source_image_id     = "/subscriptions/<sub>/resourceGroups/rg-opnsense-images/providers/Microsoft.Compute/galleries/gal_opnsense/images/opnsense"
+  source_image_id     = "/communityGalleries/majkdevops-e17b3876-3281-4023-bed6-da3fd18643e9/images/opnsense/versions/latest"
   wan_subnet_id       = azurerm_subnet.wan.id
 
   lan_interfaces = [
@@ -55,6 +55,23 @@ other LAN's prefix too, otherwise Azure delivers LAN-to-LAN traffic directly
 and bypasses the firewall. See [examples/basic](examples/basic).
 
 ### The OPNsense image
+
+**Public image, ready to use** (Azure Community Gallery, regions
+`swedencentral` and `polandcentral`):
+
+```
+/communityGalleries/majkdevops-e17b3876-3281-4023-bed6-da3fd18643e9/images/opnsense/versions/latest
+```
+
+Use `versions/latest` or a fixed version such as `versions/26.7.1103`. The ID
+is case-sensitive for the azurerm provider. List the versions with:
+
+```sh
+az sig image-version list-community -l swedencentral -i opnsense \
+  --public-gallery-name majkdevops-e17b3876-3281-4023-bed6-da3fd18643e9 -o table
+```
+
+You can also build the image in your own subscription, see below.
 
 The module starts the VM from a ready OPNsense image in an Azure Compute
 Gallery. [image/](image) builds it, without Azure Marketplace:
@@ -145,7 +162,7 @@ Other sizes with 3 NICs: `Standard_B2s` and `Standard_B2ms` (2 vCPU),
 
 - [x] Prebuilt OPNsense image (newest release) from the official FreeBSD image, built weekly by GitHub Actions, published to an Azure Compute Gallery
 - [x] v0.1: single firewall from the image, generated `config.xml` with several LANs, Azure agent for status
-- [ ] Public image (Community Gallery), so no own build is needed
+- [x] Public image (Azure Community Gallery), so no own build is needed
 - [ ] v0.3: hub-and-spoke example with VNet peering
 - [ ] v1.0: high availability (two VMs behind an internal load balancer)
 

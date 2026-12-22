@@ -8,8 +8,9 @@ location        = "swedencentral"
 # Your public IP: SSH and web GUI on the firewall WAN accept only this source.
 management_cidr = "203.0.113.10/32"
 
-# OPNsense image: gallery image definition (newest version), see image/README.md.
-source_image_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-opnsense-images/providers/Microsoft.Compute/galleries/gal_opnsense/images/opnsense"
+# OPNsense image: the public image (Community Gallery, swedencentral and
+# polandcentral), or your own gallery image, see image/README.md.
+source_image_id = "/communityGalleries/majkdevops-e17b3876-3281-4023-bed6-da3fd18643e9/images/opnsense/versions/latest"
 
 ssh_public_key_path = "~/.ssh/id_ed25519.pub"
 
