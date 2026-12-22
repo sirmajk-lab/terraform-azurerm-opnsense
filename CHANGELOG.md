@@ -6,6 +6,15 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Generated firewall rules and outbound NAT are now written to the current
+  OPNsense model (`OPNsense/Firewall/Filter`: `rules`, `snatrules`) instead
+  of the legacy `<filter>` and `<nat><outbound>` sections. OPNsense 26 shows
+  legacy rules read-only in Firewall > Rules; the new ones can be selected,
+  edited and deleted. Existing firewalls keep their rules (config.xml is
+  read on the first boot only).
+
 ### Added
 
 - Public image in the Azure Community Gallery

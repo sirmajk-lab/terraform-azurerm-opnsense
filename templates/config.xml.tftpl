@@ -89,58 +89,14 @@
   <nat>
     <outbound>
       <!-- hybrid: automatic rules for the firewall's own networks, plus the
-           manual rules below for the networks routed behind the LANs -->
+           source NAT rules (OPNsense > Firewall > Filter > snatrules) for the
+           networks routed behind the LANs -->
       <mode>hybrid</mode>
-%{ for r in routes ~}
-      <rule>
-        <interface>wan</interface>
-        <ipprotocol>inet</ipprotocol>
-        <source>
-          <network>${r.network}</network>
-        </source>
-        <destination>
-          <any>1</any>
-        </destination>
-        <target/>
-        <descr>Outbound NAT for ${r.network} (behind ${r.descr})</descr>
-      </rule>
-%{ endfor ~}
     </outbound>
   </nat>
-  <filter>
-%{ for c in management_cidrs ~}
-%{ for p in ["443", "22"] ~}
-    <rule>
-      <type>pass</type>
-      <interface>wan</interface>
-      <ipprotocol>inet</ipprotocol>
-      <protocol>tcp</protocol>
-      <source>
-        <address>${c}</address>
-      </source>
-      <destination>
-        <network>(self)</network>
-        <port>${p}</port>
-      </destination>
-      <descr>Management ${p == "443" ? "web GUI" : "SSH"} from ${c}</descr>
-    </rule>
-%{ endfor ~}
-%{ endfor ~}
-%{ for l in lans ~}
-    <rule>
-      <type>pass</type>
-      <interface>${l.key}</interface>
-      <ipprotocol>inet</ipprotocol>
-      <source>
-        <any>1</any>
-      </source>
-      <destination>
-        <any>1</any>
-      </destination>
-      <descr>Allow ${l.descr} (and the networks routed behind it) to any</descr>
-    </rule>
-%{ endfor ~}
-  </filter>
+  <!-- Rules are in the current model (OPNsense > Firewall > Filter), so they
+       can be edited in Firewall > Rules; the legacy <filter> stays empty. -->
+  <filter/>
   <staticroutes version="1.0.1">
 %{ for r in routes ~}
     <route uuid="${r.uuid}">
@@ -152,6 +108,66 @@
 %{ endfor ~}
   </staticroutes>
   <OPNsense>
+    <Firewall>
+      <Filter>
+        <rules>
+%{ for i, c in management_cidrs ~}
+%{ for j, p in ["443", "22"] ~}
+          <rule uuid="${uuidv5("url", "opnsense:${hostname}:rule:management:${c}:${p}")}">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <sequence>${100 + i * 10 + j}</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>wan</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>TCP</protocol>
+            <source_net>${c}</source_net>
+            <destination_net>(self)</destination_net>
+            <destination_port>${p}</destination_port>
+            <log>0</log>
+            <description>Management ${p == "22" ? "SSH" : "web GUI"} from ${c}</description>
+          </rule>
+%{ endfor ~}
+%{ endfor ~}
+%{ for i, l in lans ~}
+          <rule uuid="${uuidv5("url", "opnsense:${hostname}:rule:lan:${l.key}")}">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <sequence>${1000 + i * 10}</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interface>${l.key}</interface>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>any</source_net>
+            <destination_net>any</destination_net>
+            <log>0</log>
+            <description>Allow ${l.descr} (and the networks routed behind it) to any</description>
+          </rule>
+%{ endfor ~}
+        </rules>
+        <snatrules>
+%{ for i, r in routes ~}
+          <rule uuid="${uuidv5("url", "opnsense:${hostname}:snat:${r.network}")}">
+            <enabled>1</enabled>
+            <nonat>0</nonat>
+            <sequence>${100 + i * 10}</sequence>
+            <interface>wan</interface>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>any</protocol>
+            <source_net>${r.network}</source_net>
+            <destination_net>any</destination_net>
+            <target>wanip</target>
+            <log>0</log>
+            <description>Outbound NAT for ${r.network} (behind ${r.descr})</description>
+          </rule>
+%{ endfor ~}
+        </snatrules>
+      </Filter>
+    </Firewall>
     <Gateways version="1.0.0">
 %{ for l in lans ~}
 %{ if length(l.routes) > 0 ~}
