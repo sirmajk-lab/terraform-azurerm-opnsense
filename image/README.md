@@ -52,13 +52,14 @@ az ad app federated-credential create --id $APP --parameters '{
 }'
 ```
 
-Repository variables (*Settings → Secrets and variables → Actions →
-Variables*): `AZURE_CLIENT_ID` (= `$APP`), `AZURE_TENANT_ID`,
-`AZURE_SUBSCRIPTION_ID`, `AZURE_IMAGE_RG`, `AZURE_LOCATION`,
-`AZURE_GALLERY` (e.g. `gal_opnsense`), `AZURE_STORAGE_ACCOUNT` (globally
-unique, used only for the upload) and optionally `AZURE_TARGET_REGIONS`
-(space separated). Without `AZURE_CLIENT_ID` the workflow only builds and
-keeps the VHD as an artifact for 7 days.
+Repository secrets (*Settings → Secrets and variables → Actions*), stored as
+secrets so that GitHub masks them in the public logs: `AZURE_CLIENT_ID`
+(= `$APP`), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and
+`AZURE_STORAGE_ACCOUNT` (globally unique, used only for the upload).
+Repository variables: `AZURE_IMAGE_RG`, `AZURE_LOCATION`, `AZURE_GALLERY`
+(e.g. `gal_opnsense`) and optionally `AZURE_TARGET_REGIONS` (space
+separated). Without `AZURE_CLIENT_ID` the workflow only builds and keeps the
+VHD as an artifact for 7 days.
 
 ## Build on your own Linux machine
 
