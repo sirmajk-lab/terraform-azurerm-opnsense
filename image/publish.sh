@@ -12,6 +12,9 @@
 #   AZURE_TARGET_REGIONS    space separated, default AZURE_LOCATION
 #   IMAGE_WORK_DIR          build.sh output, default image/work
 #   FORCE                   1 = publish even if this OPNsense version exists
+#   KEEP_VERSIONS           newest versions kept in the gallery, default 2;
+#                           older ones are deleted (each version is stored in
+#                           every target region, so old ones add up in cost)
 #
 # Gallery versions are numbers only, so OPNsense 26.7.11p3 (or 26.7.11_3)
 # becomes 26.7.1103 (patch * 100 + hotfix); the exact versions go into tags.
@@ -80,6 +83,16 @@ az sig image-version create -g "$AZURE_IMAGE_RG" -r "$AZURE_GALLERY" -i "$DEF" -
   -o none
 
 az storage blob delete --auth-mode login --account-name "$AZURE_STORAGE_ACCOUNT" -c vhds -n "$BLOB" -o none
+
+# Keep the newest KEEP_VERSIONS versions, delete the rest. VMs made from a
+# deleted version keep running: the module ignores later image changes.
+KEEP="${KEEP_VERSIONS:-2}"
+OLD=$(az sig image-version list -g "$AZURE_IMAGE_RG" -r "$AZURE_GALLERY" -i "$DEF" --query "[].name" -o tsv |
+  sort -t. -k1,1n -k2,2n -k3,3n | head -n -"$KEEP")
+for v in $OLD; do
+  echo "==> deleting old image version $v (keeping the newest $KEEP)"
+  az sig image-version delete -g "$AZURE_IMAGE_RG" -r "$AZURE_GALLERY" -i "$DEF" -e "$v"
+done
 
 ID=$(az sig image-version show -g "$AZURE_IMAGE_RG" -r "$AZURE_GALLERY" -i "$DEF" -e "$GALLERY_VERSION" --query id -o tsv)
 echo "==> published: $ID"

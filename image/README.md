@@ -90,6 +90,10 @@ not `hn*`, so assign the interfaces on the console.
 
 ## Versions
 
+`publish.sh` keeps the newest 2 versions (`KEEP_VERSIONS`) and deletes older
+ones: every version is stored in each target region, so old versions add up
+in cost. VMs made from a deleted version keep running.
+
 Gallery versions are numbers only: OPNsense `26.7.11p3` becomes `26.7.1103`
 (patch × 100 + hotfix). The tags of each version hold the exact OPNsense and
 FreeBSD versions and the build date.
