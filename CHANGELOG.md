@@ -6,6 +6,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-22
+
 ### Added
 
 - `image/`: builds the OPNsense image from the official FreeBSD VM image
@@ -42,3 +44,6 @@ project uses [Semantic Versioning](https://semver.org/).
 - **Breaking:** `lan_subnet_id` / `lan_private_ip` replaced by
   `lan_interfaces` (list, 1 to 7 LANs: `hn1`, `hn2`...), and output
   `lan_private_ip` by `lan_private_ips` (map) and `lan_interfaces`.
+
+[Unreleased]: https://github.com/sirmajk-lab/terraform-azurerm-opnsense/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/sirmajk-lab/terraform-azurerm-opnsense/releases/tag/v0.1.0

@@ -144,7 +144,7 @@ Other sizes with 3 NICs: `Standard_B2s` and `Standard_B2ms` (2 vCPU),
 ## Roadmap
 
 - [x] Prebuilt OPNsense image (newest release) from the official FreeBSD image, built weekly by GitHub Actions, published to an Azure Compute Gallery
-- [ ] v0.1: single firewall from the image, generated `config.xml` with several LANs
+- [x] v0.1: single firewall from the image, generated `config.xml` with several LANs, Azure agent for status
 - [ ] Public image (Community Gallery), so no own build is needed
 - [ ] v0.3: hub-and-spoke example with VNet peering
 - [ ] v1.0: high availability (two VMs behind an internal load balancer)
